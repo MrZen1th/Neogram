@@ -1,10 +1,11 @@
-name: Build Neogram Desktop (Windows 10/11 & Linux Mint)
+name: Build Neogram Desktop (True Native Tauri v2 — Windows 10/11 & Linux Mint)
 
 on:
   push:
     branches: [ main ]
     paths:
       - 'desktop/**'
+      - 'scripts/apply_neogram_desktop.py'
       - 'scripts/gen_desktop_icons.py'
       - '.github/workflows/build_neogram_desktop.yml'
       - 'overlay/TMessagesProj/src/main/assets/fonts/**'
@@ -15,189 +16,166 @@ permissions:
 
 jobs:
   build-windows:
-    name: Windows 10/11 (x64 Portable + Laptop RAM/Eco Guardian)
+    name: Windows 10/11 (True Neogram Desktop — NSIS Installer + Portable)
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout Neogram
         uses: actions/checkout@v4
+        with:
+          path: neogram
 
-      - name: Set up Python & Pillow for Obsidian-White .ico
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up Rust Stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python & Pillow
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: python -m pip install --quiet pillow
 
-      - name: Generate Neogram Desktop Icons
-        run: python scripts/gen_desktop_icons.py desktop_icons
+      - name: Clone Telegram MTProto + Tauri v2 Core (Ajaxy/telegram-tt)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://github.com/Ajaxy/telegram-tt.git upstream
+          cd upstream
+          git log -1 --oneline
 
-      - name: Compile Native Win32 Laptop Guardian (Neogram.exe)
+      - name: Generate Obsidian-White Neogram Icons & Apply Full Neogram Desktop Overlay
+        env:
+          NEOGRAM_APP_ID: ${{ secrets.NEOGRAM_APP_ID }}
+          NEOGRAM_APP_HASH: ${{ secrets.NEOGRAM_APP_HASH }}
+        run: |
+          python neogram/scripts/gen_desktop_icons.py upstream/tauri/icons
+          python neogram/scripts/apply_neogram_desktop.py neogram upstream
+
+      - name: Install Frontend Dependencies & Build Neogram Frontend
+        working-directory: upstream
         shell: pwsh
         run: |
-          if (Test-Path "C:\msys64\mingw64\bin") { $env:PATH = "C:\msys64\mingw64\bin;$env:PATH" }
-          if (Test-Path "C:\mingw64\bin") { $env:PATH = "C:\mingw64\bin;$env:PATH" }
-          $rc = 'IDI_ICON1 ICON "desktop_icons/neogram.ico"'
-          Set-Content -Path neogram.rc -Value $rc -Encoding ASCII
-          windres neogram.rc -O coff -o neogram_res.o
-          g++ -O2 -s -static -static-libgcc -static-libstdc++ -municode -mwindows desktop/win/neogram_launcher.cpp neogram_res.o -o Neogram.exe -lpsapi -ldwmapi -lshlwapi -lgdi32 -luser32
-          Get-Item Neogram.exe | Select-Object Name, Length
+          npm ci --legacy-peer-deps
+          npm run build:production
+          Get-Item dist/index.html | Select-Object Name, Length
 
-      - name: Fetch Native C++ Qt6 Core (AyuGramDesktop v7.2.9 x64)
+      - name: Build Native Windows 10/11 Tauri v2 Installer & Portable EXE
+        working-directory: upstream
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path pkg/core, pkg/fonts, pkg/themes | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/AyuGram/AyuGramDesktop/releases/download/v7.2.9/AyuGram.zip" -OutFile ayu.zip
-          Expand-Archive -Path ayu.zip -DestinationPath pkg/core -Force
-          if (Test-Path pkg/core/AyuGram.exe) {
-            Move-Item -Force pkg/core/AyuGram.exe pkg/core/NeogramCore.exe
+          npx tauri build --config tauri/tauri.conf.json --bundles nsis
+          New-Item -ItemType Directory -Force -Path ../out | Out-Null
+          $nsis = Get-ChildItem -Path tauri/target/release/bundle/nsis -Filter "*.exe" | Select-Object -First 1
+          if ($nsis) {
+            Copy-Item -Force $nsis.FullName "../out/Neogram-Desktop-Setup-Windows-x64.exe"
           }
-          Copy-Item Neogram.exe pkg/Neogram.exe
-          Copy-Item overlay/TMessagesProj/src/main/assets/fonts/neogram_*.ttf pkg/fonts/
-          Copy-Item desktop/theme/Neogram-Liquid-Glass.tdesktop-theme pkg/themes/
-          Copy-Item desktop_icons/neogram.ico pkg/neogram.ico
+          $exe = Get-ChildItem -Path tauri/target/release -Filter "*.exe" | Where-Object { $_.Name -notlike "*uninstall*" } | Select-Object -First 1
+          if ($exe) {
+            New-Item -ItemType Directory -Force -Path ../portable | Out-Null
+            Copy-Item -Force $exe.FullName "../portable/Neogram.exe"
+            Compress-Archive -Path ../portable/* -DestinationPath "../out/Neogram-Desktop-Windows-x64-Portable.zip" -Force
+          }
+          Get-ChildItem ../out | Select-Object Name, Length
 
-          @"
-          Neogram Desktop — Windows 10 & 11 (x64)
-          =======================================
-          1. Run Neogram.exe (portable — no installation needed).
-          2. Drag & drop 'themes\Neogram-Liquid-Glass.tdesktop-theme' into Saved Messages and click to apply Pure Black Liquid Glass.
-          3. In Settings -> Chat Settings -> Font Family choose 'Exo 2' (loaded automatically without admin rights!).
-          4. Built-in Laptop Features:
-             - Auto RAM Trimmer (EmptyWorkingSet when minimized/idle -> cuts RAM by 50-70%)
-             - Auto Battery EcoQoS (efficiency cores when on laptop battery)
-             - Ctrl + Alt + H : Boss Key (instant hide/restore + RAM flush)
-             - Ctrl + Alt + R : Manual RAM flush
-             - Native Ghost Mode, Anti-Delete Vault, Edit History & AdBlock built into Settings -> AyuGram Preferences
-          "@ | Set-Content -Path pkg/README_WINDOWS.txt -Encoding UTF8
-
-          Compress-Archive -Path pkg/* -DestinationPath Neogram-Desktop-Windows-x64.zip -Force
-          Get-Item Neogram-Desktop-Windows-x64.zip | Select-Object Name, Length
-
-      - name: Upload Windows Artifact
+      - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Neogram-Desktop-Windows-x64
-          path: Neogram-Desktop-Windows-x64.zip
+          name: Neogram-Desktop-Windows
+          path: out/*
 
   build-linux-mint:
-    name: Linux Mint 21/22 (amd64 .deb + Portable .tar.gz)
-    runs-on: ubuntu-latest
+    name: Linux Mint 21/22 (True Neogram Desktop — Native .deb & .AppImage)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
     steps:
       - name: Checkout Neogram
         uses: actions/checkout@v4
+        with:
+          path: neogram
 
-      - name: Install build tools & Pillow
+      - name: Install Linux Mint / Ubuntu WebKitGTK & Tauri v2 Dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc dpkg-dev unzip python3-pil
+          sudo apt-get install -y -qq \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            python3-pil
 
-      - name: Generate Neogram Desktop Icons
-        run: python3 scripts/gen_desktop_icons.py desktop_icons
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
 
-      - name: Compile Native Linux C Laptop Launcher & Memory Guard
-        run: |
-          gcc -O2 -s -Wall desktop/linux/neogram_linux_launcher.c -o neogram-desktop
-          ls -lh neogram-desktop
+      - name: Set up Rust Stable
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Fetch Native C++ Qt6 Linux Core (64Gram v1.2.13 x64) & Package .deb + .tar.gz
+      - name: Clone Telegram MTProto + Tauri v2 Core (Ajaxy/telegram-tt)
         run: |
           set -euo pipefail
-          curl -fSL "https://github.com/TDesktop-x64/tdesktop/releases/download/v1.2.13/64Gram_1.2.13_linux.zip" -o core_linux.zip
-          mkdir -p core_extract
-          unzip -q core_linux.zip -d core_extract
-          BIN="$(find core_extract -maxdepth 3 -type f -name 'Telegram' -o -name '64Gram' | head -n 1)"
-          test -n "$BIN"
-          chmod +x "$BIN"
+          git clone --depth=1 https://github.com/Ajaxy/telegram-tt.git upstream
+          cd upstream
+          git log -1 --oneline
 
-          # 1. Build native Linux Mint / Debian .deb package
-          PKG="debroot"
-          mkdir -p \
-            "$PKG/DEBIAN" \
-            "$PKG/opt/neogram-desktop/core" \
-            "$PKG/opt/neogram-desktop/themes" \
-            "$PKG/usr/bin" \
-            "$PKG/usr/share/applications" \
-            "$PKG/usr/share/icons/hicolor/256x256/apps" \
-            "$PKG/usr/share/icons/hicolor/512x512/apps" \
-            "$PKG/usr/share/fonts/truetype/neogram"
+      - name: Generate Obsidian-White Neogram Icons & Apply Full Neogram Desktop Overlay
+        env:
+          NEOGRAM_APP_ID: ${{ secrets.NEOGRAM_APP_ID }}
+          NEOGRAM_APP_HASH: ${{ secrets.NEOGRAM_APP_HASH }}
+        run: |
+          python3 neogram/scripts/gen_desktop_icons.py upstream/tauri/icons
+          python3 neogram/scripts/apply_neogram_desktop.py neogram upstream
 
-          cp -f "$BIN" "$PKG/opt/neogram-desktop/core/NeogramCore"
-          cp -f neogram-desktop "$PKG/opt/neogram-desktop/neogram-desktop"
-          chmod 755 "$PKG/opt/neogram-desktop/neogram-desktop" "$PKG/opt/neogram-desktop/core/NeogramCore"
-          ln -sf /opt/neogram-desktop/neogram-desktop "$PKG/usr/bin/neogram-desktop"
+      - name: Install Frontend Dependencies & Build Neogram Frontend
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          npm ci --legacy-peer-deps
+          npm run build:production
+          ls -lh dist/index.html
 
-          cp -f overlay/TMessagesProj/src/main/assets/fonts/neogram_*.ttf "$PKG/usr/share/fonts/truetype/neogram/"
-          cp -f desktop/theme/Neogram-Liquid-Glass.tdesktop-theme "$PKG/opt/neogram-desktop/themes/"
-          cp -f desktop_icons/neogram-256.png "$PKG/usr/share/icons/hicolor/256x256/apps/neogram-desktop.png"
-          cp -f desktop_icons/neogram-512.png "$PKG/usr/share/icons/hicolor/512x512/apps/neogram-desktop.png"
-
-          cat << 'EOF' > "$PKG/usr/share/applications/neogram-desktop.desktop"
-          [Desktop Entry]
-          Version=1.0
-          Name=Neogram Desktop
-          Comment=Liquid Glass Telegram Client optimized for Linux Mint Laptops
-          Exec=/usr/bin/neogram-desktop -- %u
-          Icon=neogram-desktop
-          Terminal=false
-          StartupWMClass=TelegramDesktop
-          Type=Application
-          Categories=Chat;Network;InstantMessaging;Qt;
-          MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;
-          Keywords=tg;chat;im;messaging;messenger;neogram;telegram;
-          EOF
-
-          cat << 'EOF' > "$PKG/DEBIAN/control"
-          Package: neogram-desktop
-          Version: 1.0.0
-          Section: net
-          Priority: optional
-          Architecture: amd64
-          Maintainer: MrZen1th <https://github.com/MrZen1th/Neogram>
-          Depends: libc6, libgl1, libx11-6, fontconfig
-          Description: Neogram Desktop for Linux Mint — Pure Black Liquid Glass Telegram
-           Low-RAM native C++/Qt6 Telegram Desktop edition with Exo 2 geometric font,
-           Pure AMOLED Black Liquid Glass theme, privacy/anti-delete controls, and
-           Linux Mint laptop RAM & battery optimizations.
-          EOF
-
-          cat << 'EOF' > "$PKG/DEBIAN/postinst"
-          #!/bin/sh
-          set -e
-          fc-cache -f /usr/share/fonts/truetype/neogram >/dev/null 2>&1 || true
-          gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
-          update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
-          exit 0
-          EOF
-          chmod 755 "$PKG/DEBIAN/postinst"
-
-          dpkg-deb --build --root-owner-group "$PKG" Neogram-Desktop-LinuxMint-amd64.deb
-          ls -lh Neogram-Desktop-LinuxMint-amd64.deb
-
-          # 2. Build Portable Linux .tar.gz
-          mkdir -p portable/core portable/fonts portable/themes
-          cp -f "$BIN" portable/core/NeogramCore
-          cp -f neogram-desktop portable/neogram-desktop
-          cp -f overlay/TMessagesProj/src/main/assets/fonts/neogram_*.ttf portable/fonts/
-          cp -f desktop/theme/Neogram-Liquid-Glass.tdesktop-theme portable/themes/
-          cp -f desktop_icons/neogram-256.png portable/neogram.png
-          tar -czf Neogram-Desktop-Linux-x64.tar.gz -C portable .
-          ls -lh Neogram-Desktop-Linux-x64.tar.gz
+      - name: Build Native Linux Mint .deb & AppImage
+        working-directory: upstream
+        env:
+          NO_STRIP: "true"
+        run: |
+          set -euo pipefail
+          npx tauri build --config tauri/tauri.conf.json --bundles deb,appimage
+          mkdir -p ../out
+          DEB="$(find tauri/target/release/bundle/deb -name '*.deb' | head -n 1)"
+          if [ -n "$DEB" ]; then
+            cp -f "$DEB" ../out/Neogram-Desktop-LinuxMint-amd64.deb
+          fi
+          APPIMG="$(find tauri/target/release/bundle/appimage -name '*.AppImage' | head -n 1 || true)"
+          if [ -n "$APPIMG" ]; then
+            cp -f "$APPIMG" ../out/Neogram-Desktop-Linux-x64.AppImage
+          fi
+          ls -lh ../out
 
       - name: Upload Linux Mint Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Neogram-Desktop-LinuxMint
-          path: |
-            Neogram-Desktop-LinuxMint-amd64.deb
-            Neogram-Desktop-Linux-x64.tar.gz
+          path: out/*
 
   publish-desktop-release:
     needs: [build-windows, build-linux-mint]
     runs-on: ubuntu-latest
     steps:
-      - name: Download Windows Artifact
+      - name: Download Windows Artifacts
         uses: actions/download-artifact@v4
         with:
-          name: Neogram-Desktop-Windows-x64
+          name: Neogram-Desktop-Windows
           path: release_assets
 
       - name: Download Linux Mint Artifacts
@@ -206,34 +184,37 @@ jobs:
           name: Neogram-Desktop-LinuxMint
           path: release_assets
 
-      - name: Publish Neogram Desktop Release (Windows 10/11 + Linux Mint)
+      - name: Publish True Neogram Desktop v6 Release (Windows 10/11 & Linux Mint)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="desktop-v1.0-b${{ github.run_number }}"
-          TITLE="Neogram Desktop v1.0 (Windows 10/11 & Linux Mint)"
+          TAG="desktop-v6-b${{ github.run_number }}"
+          TITLE="Neogram Desktop v6 — Native Liquid Glass Edition (Windows 10/11 & Linux Mint)"
           cat << 'EOF' > desktop_notes.md
-          ## Neogram Desktop v1.0 — Windows 10/11 & Linux Mint
+          ## Neogram Desktop v6 — True Native Neogram (Windows 10/11 & Linux Mint)
 
-          Lightweight, native C++/Qt6 Telegram Desktop edition tuned specifically for laptops (lower RAM, longer battery life, Pure Black Liquid Glass theme, and bold geometric Ukrainian `Exo 2` font).
+          100% authentic **Neogram** built on native **Rust + Tauri v2 + Telegram MTProto** — identical visual identity, Liquid Glass UI, Exo 2 bold Ukrainian font, and full feature parity with Android Neogram v6 (zero third-party menus or icons).
+
+          ### Included Features
+          - **Neogram Studio Control Center** (`Ctrl+Shift+N` or bottom-left Neogram glass pill)
+          - **Pure AMOLED Black Default + 5 Dark Luxury Gradients + Custom Laptop Wallpaper** (auto-detects screen resolution & extends behind Stories/header)
+          - **Machined Liquid Glass UI** (8 style presets, translucent glass chat bubbles, fuller squircle Search & Folder tabs, circular glass action buttons, GPU Motion Blur)
+          - **Global Bold Geometric Ukrainian Font (`Exo 2`)** built-in (toggleable)
+          - **120Hz Zero-Flicker Liquid Typing & Crystal Deletion Shatter**
+          - **Real MTProto Ghost Mode** (`Ctrl+Shift+G` — don't read messages/Stories, hide typing & online)
+          - **Real MTProto Anti-Delete & Edit History Vault** (keeps deleted messages inline with `🗑 видалено` badge + searchable Vault)
+          - **AdBlock & Accidental Call Guard**
+          - **Native Rust Laptop Optimizations** — Win32 `EmptyWorkingSet` RAM Trimmer (`Ctrl+Alt+R` & auto-trim on tray minimize), Boss Key (`Ctrl+Alt+H`), Linux Mint battery detection & Eco Mode (`Auto / Max / Eco`), native System Tray with unread badge, and Obsidian-White Neogram icon.
 
           ### Downloads
-          - **Windows 10 & 11 (x64 Portable):** `Neogram-Desktop-Windows-x64.zip`
-            - Native Win32 Laptop Guardian (`Neogram.exe`) with automatic RAM Trimmer (`EmptyWorkingSet`, cuts idle RAM by 50–70%), Windows 10/11 Battery EcoQoS, Immersive Dark Titlebar, zero-admin `Exo 2` font loading, and Boss Key (`Ctrl + Alt + H`).
-            - Built-in Ghost Mode, Anti-Delete Vault, Edit History, Streamer Mode, and AdBlock.
-          - **Linux Mint 21/22 (Native Installer):** `Neogram-Desktop-LinuxMint-amd64.deb` (double-click to install in Mint)
-            - Native Linux C launcher with `MALLOC_ARENA_MAX=2` RAM arena optimization (25–40% lower memory footprint), automatic battery detection (`/sys/class/power_supply`) Eco priority, GTK3 Cinnamon integration, system-wide `Exo 2` font installation, and auto cache cleanup.
-          - **Linux Portable (x64):** `Neogram-Desktop-Linux-x64.tar.gz`
-
-          ### Applying Theme & Font (10 seconds)
-          1. Open `themes/Neogram-Liquid-Glass.tdesktop-theme` inside Neogram to apply the Pure AMOLED Black Liquid Glass palette.
-          2. In **Settings → Chat Settings → Font Family**, select **`Exo 2`**.
+          - **Windows 10 & 11 Installer:** `Neogram-Desktop-Setup-Windows-x64.exe`
+          - **Windows 10 & 11 Portable:** `Neogram-Desktop-Windows-x64-Portable.zip`
+          - **Linux Mint 21/22 Installer:** `Neogram-Desktop-LinuxMint-amd64.deb` (double-click to install in Mint)
+          - **Linux Universal:** `Neogram-Desktop-Linux-x64.AppImage`
           EOF
-          gh release create "$TAG" \
-            release_assets/Neogram-Desktop-Windows-x64.zip \
-            release_assets/Neogram-Desktop-LinuxMint-amd64.deb \
-            release_assets/Neogram-Desktop-Linux-x64.tar.gz \
+          ls -lh release_assets
+          gh release create "$TAG" release_assets/* \
             --repo "${{ github.repository }}" \
             --title "$TITLE" \
             --notes-file desktop_notes.md

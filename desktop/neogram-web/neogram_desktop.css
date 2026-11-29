@@ -1,0 +1,592 @@
+/* ============================================================================
+ * NEOGRAM DESKTOP — Pure AMOLED Black + Machined Liquid Glass + Exo 2 Font
+ * Matches Android Neogram v6 visual design language 1:1 across Windows & Linux Mint.
+ * ============================================================================ */
+
+@font-face {
+  font-family: 'NeogramExo2';
+  src: url('/fonts/neogram_semibold.ttf') format('truetype');
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NeogramExo2';
+  src: url('/fonts/neogram_semibold.ttf') format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NeogramExo2';
+  src: url('/fonts/neogram_bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NeogramExo2';
+  src: url('/fonts/neogram_extrabold.ttf') format('truetype');
+  font-weight: 800 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NeogramExo2';
+  src: url('/fonts/neogram_italic.ttf') format('truetype');
+  font-weight: 400 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NeogramExo2';
+  src: url('/fonts/neogram_bold_italic.ttf') format('truetype');
+  font-weight: 600 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --neo-accent: #60b5ff;
+  --neo-accent-soft: rgba(96, 181, 255, 0.24);
+  --neo-glass-bg: rgba(16, 20, 28, 0.56);
+  --neo-glass-surface: rgba(20, 25, 34, 0.46);
+  --neo-glass-border: rgba(255, 255, 255, 0.14);
+  --neo-glass-border-hi: rgba(255, 255, 255, 0.28);
+  --neo-glass-blur: 24px;
+  --neo-bubble-in: rgba(20, 24, 33, 0.62);
+  --neo-bubble-out: rgba(24, 52, 86, 0.64);
+  --neo-anim-dur: 260ms;
+  --neo-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --neo-custom-bg: none;
+}
+
+/* --- 8 Liquid Glass Presets --- */
+html[data-neo-preset="0"] { --neo-accent: #7dd3fc; --neo-accent-soft: rgba(125, 211, 252, 0.22); }
+html[data-neo-preset="1"] { --neo-accent: #e2e8f0; --neo-accent-soft: rgba(226, 232, 240, 0.22); }
+html[data-neo-preset="2"] { --neo-accent: #38bdf8; --neo-accent-soft: rgba(56, 189, 248, 0.26); }
+html[data-neo-preset="3"] { --neo-accent: #34d399; --neo-accent-soft: rgba(52, 211, 153, 0.24); }
+html[data-neo-preset="4"] { --neo-accent: #a78bfa; --neo-accent-soft: rgba(167, 139, 250, 0.26); }
+html[data-neo-preset="5"] { --neo-accent: #94a3b8; --neo-accent-soft: rgba(148, 163, 184, 0.24); }
+html[data-neo-preset="6"] { --neo-accent: #60a5fa; --neo-accent-soft: rgba(96, 165, 250, 0.20); --neo-glass-bg: rgba(8, 10, 14, 0.72); }
+html[data-neo-preset="7"] { --neo-accent: #fb7185; --neo-accent-soft: rgba(251, 113, 133, 0.24); }
+
+/* --- Global Exo 2 Bold Geometric Ukrainian Font --- */
+html.neo-font,
+html.neo-font body,
+html.neo-font button,
+html.neo-font input,
+html.neo-font textarea,
+html.neo-font [contenteditable="true"],
+html.neo-font .ListItem,
+html.neo-font .Message,
+html.neo-font .Tab {
+  font-family: 'NeogramExo2', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  letter-spacing: 0.01em;
+}
+html.neo-font code,
+html.neo-font pre {
+  font-family: 'JetBrains Mono', Consolas, monospace !important;
+}
+
+/* --- Default Pure AMOLED Black + 5 Luxury Gradients + Custom Photo --- */
+html.theme-dark,
+html.neo-active {
+  --color-background: #050608 !important;
+  --color-background-secondary: #0a0c10 !important;
+  --color-background-compact-menu: rgba(12, 15, 22, 0.86) !important;
+  --color-background-compact-menu-hover: rgba(255, 255, 255, 0.10) !important;
+  --color-background-own: #142b47 !important;
+  --color-borders: rgba(255, 255, 255, 0.08) !important;
+  --color-borders-input: rgba(255, 255, 255, 0.14) !important;
+  --color-primary: var(--neo-accent) !important;
+  --color-primary-shade: var(--neo-accent) !important;
+  --color-chat-hover: rgba(255, 255, 255, 0.06) !important;
+  --color-chat-active: var(--neo-accent-soft) !important;
+  --color-item-hover: rgba(255, 255, 255, 0.07) !important;
+  --color-text: #f3f6fb !important;
+  --color-text-secondary: #8b97ad !important;
+  --color-icon-secondary: #9aa7bd !important;
+}
+
+body#root {
+  background-color: #050608 !important;
+  background-attachment: fixed !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+/* Full-screen luxury backdrops (0 = Pure AMOLED Black default!) */
+html[data-neo-bg="0"] body#root {
+  background: #050608 !important;
+}
+html[data-neo-bg="1"] body#root {
+  background:
+    radial-gradient(circle at 80% 15%, rgba(56, 189, 248, 0.22), transparent 52%),
+    radial-gradient(circle at 18% 85%, rgba(99, 102, 241, 0.18), transparent 55%),
+    linear-gradient(155deg, #0a1428 0%, #08101e 50%, #05080f 100%) !important;
+}
+html[data-neo-bg="2"] body#root {
+  background:
+    radial-gradient(circle at 78% 14%, rgba(16, 185, 129, 0.22), transparent 52%),
+    radial-gradient(circle at 22% 84%, rgba(14, 165, 233, 0.16), transparent 55%),
+    linear-gradient(155deg, #071b1a 0%, #08141a 50%, #050a0e 100%) !important;
+}
+html[data-neo-bg="3"] body#root {
+  background:
+    radial-gradient(circle at 78% 15%, rgba(168, 85, 247, 0.24), transparent 52%),
+    radial-gradient(circle at 20% 85%, rgba(99, 102, 241, 0.18), transparent 55%),
+    linear-gradient(155deg, #170e28 0%, #100b1d 50%, #08060f 100%) !important;
+}
+html[data-neo-bg="4"] body#root {
+  background:
+    radial-gradient(circle at 80% 14%, rgba(226, 232, 240, 0.16), transparent 52%),
+    radial-gradient(circle at 22% 84%, rgba(148, 163, 184, 0.12), transparent 55%),
+    linear-gradient(155deg, #1e222a 0%, #13161c 50%, #0a0c10 100%) !important;
+}
+html[data-neo-bg="5"] body#root {
+  background:
+    radial-gradient(circle at 78% 15%, rgba(244, 63, 94, 0.20), transparent 52%),
+    radial-gradient(circle at 20% 85%, rgba(168, 85, 247, 0.15), transparent 55%),
+    linear-gradient(155deg, #220c14 0%, #15090f 50%, #0a0508 100%) !important;
+}
+html[data-neo-bg="6"] body#root {
+  background-image: linear-gradient(rgba(5, 6, 8, 0.42), rgba(5, 6, 8, 0.50)), var(--neo-custom-bg) !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+/* Transparent structural containers so full-screen backdrop shines behind Stories, Sidebar & Chats! */
+html[data-neo-bg]:not([data-neo-bg="0"]) #Main,
+html[data-neo-bg]:not([data-neo-bg="0"]) #LeftColumn,
+html[data-neo-bg]:not([data-neo-bg="0"]) #MiddleColumn,
+html[data-neo-bg]:not([data-neo-bg="0"]) #RightColumn,
+html[data-neo-bg]:not([data-neo-bg="0"]) .LeftMainHeader,
+html[data-neo-bg]:not([data-neo-bg="0"]) .MiddleHeader,
+html[data-neo-bg]:not([data-neo-bg="0"]) .ChatFolders,
+html[data-neo-bg]:not([data-neo-bg="0"]) .chat-list,
+html[data-neo-bg]:not([data-neo-bg="0"]) .MessageList,
+html[data-neo-bg]:not([data-neo-bg="0"]) .StoryRibbon {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html.neo-active #MiddleColumn .messages-layout,
+html.neo-active #MiddleColumn .MessageList {
+  background-color: transparent !important;
+}
+html[data-neo-bg="0"] #MiddleColumn .messages-layout {
+  background: #000000 !important;
+}
+
+/* ============================================================================
+ * MACHINED LIQUID GLASS SURFACES (Razor-thin 1px specular rim, zero foggy cap)
+ * ============================================================================ */
+html.neo-glass #LeftColumn {
+  background: rgba(8, 10, 15, 0.58) !important;
+  backdrop-filter: blur(var(--neo-glass-blur)) saturate(155%) !important;
+  border-right: 1px solid var(--neo-glass-border) !important;
+}
+
+html.neo-glass .MiddleHeader {
+  background: var(--neo-glass-bg) !important;
+  backdrop-filter: blur(var(--neo-glass-blur)) saturate(165%) !important;
+  border-bottom: 1px solid var(--neo-glass-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Fuller rectangular-squircle Search Bar (matches Android Neogram v6!) */
+html.neo-glass .SearchInput,
+html.neo-glass .LeftMainHeader .SearchInput {
+  border-radius: 15px !important;
+  min-height: 44px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--neo-glass-border) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease !important;
+}
+html.neo-glass .SearchInput:focus-within {
+  border-color: var(--neo-accent) !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 0 0 1px var(--neo-accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Fuller squircle Top Folder Bar + sleek borderless translucent active glass pill! */
+html.neo-glass .TabList {
+  margin: 6px 10px 4px 10px !important;
+  padding: 5px 6px !important;
+  border-radius: 15px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid var(--neo-glass-border) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+html.neo-glass .TabList .Tab {
+  border-radius: 11px !important;
+  padding: 7px 13px !important;
+  margin: 0 2px !important;
+  font-weight: 700 !important;
+  transition: background var(--neo-anim-dur) var(--neo-spring), color 180ms ease !important;
+}
+html.neo-glass .TabList .Tab--active {
+  background: var(--neo-accent-soft) !important;
+  color: #ffffff !important;
+}
+html.neo-glass .TabList .Tab--active .platform {
+  display: none !important;
+}
+
+/* Circular Liquid Glass Action Buttons (Menu, Search, Call, 3-dots, Attach) */
+html.neo-glass .LeftMainHeader .Button.round,
+html.neo-glass .MiddleHeader .Button.round,
+html.neo-glass .HeaderActions .Button.round {
+  background: rgba(255, 255, 255, 0.065) !important;
+  border: 1px solid var(--neo-glass-border) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  transition: transform 180ms var(--neo-spring), background 180ms ease, border-color 180ms ease !important;
+}
+html.neo-glass .LeftMainHeader .Button.round:hover,
+html.neo-glass .MiddleHeader .Button.round:hover,
+html.neo-glass .HeaderActions .Button.round:hover {
+  background: rgba(255, 255, 255, 0.13) !important;
+  border-color: var(--neo-glass-border-hi) !important;
+  transform: scale(1.05);
+}
+
+/* Floating Liquid Glass Message Composer */
+html.neo-glass .Composer .message-input-wrapper,
+html.neo-glass #message-compose {
+  background: var(--neo-glass-bg) !important;
+  border: 1px solid var(--neo-glass-border) !important;
+  border-radius: 20px !important;
+  backdrop-filter: blur(var(--neo-glass-blur)) saturate(170%) !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Translucent Liquid Glass Chat Bubbles */
+html.neo-glass.neo-bubbles .Message .message-content {
+  background: var(--neo-bubble-in) !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+html.neo-glass.neo-bubbles .Message.own .message-content {
+  background: var(--neo-bubble-out) !important;
+  border: 1px solid rgba(125, 211, 252, 0.24) !important;
+}
+
+/* Smoked Crystal Glass Menus, Popups & Modals */
+html.neo-glass .Menu .bubble,
+html.neo-glass .modal-dialog {
+  background: rgba(14, 18, 26, 0.84) !important;
+  backdrop-filter: blur(30px) saturate(170%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Chat List Liquid Glass Active Pill */
+html.neo-glass .ListItem.Chat .ListItem-button {
+  border-radius: 14px !important;
+  transition: transform 180ms var(--neo-spring), background 180ms ease !important;
+}
+html.neo-glass .ListItem.Chat .ListItem-button:active {
+  transform: scale(0.985);
+}
+
+/* --- GPU Motion Blur Transitions --- */
+html.neo-motion-blur .MessageList {
+  animation: neoChatEnter 260ms var(--neo-spring);
+}
+@keyframes neoChatEnter {
+  0% { opacity: 0.72; filter: blur(6px); transform: scale(0.985); }
+  100% { opacity: 1; filter: blur(0px); transform: scale(1); }
+}
+
+/* --- Eco Laptop Mode (zero expensive blur/animations on weak/battery laptops!) --- */
+html.neo-eco *,
+html.neo-eco *::before,
+html.neo-eco *::after {
+  backdrop-filter: none !important;
+  animation-duration: 0.01ms !important;
+}
+
+/* ============================================================================
+ * NEOGRAM FLOATING DOCK LAUNCHER PILL & NEOGRAM STUDIO CONTROL CENTER
+ * ============================================================================ */
+#neogram-dock-pill {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px 7px 9px;
+  border-radius: 999px;
+  background: rgba(12, 15, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-family: 'NeogramExo2', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 200ms var(--neo-spring), border-color 180ms ease, background 180ms ease;
+}
+#neogram-dock-pill:hover {
+  transform: translateY(-2px) scale(1.03);
+  border-color: var(--neo-accent);
+  background: rgba(18, 24, 34, 0.88);
+}
+#neogram-dock-pill .neo-ghost-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px #34d399;
+  display: none;
+}
+#neogram-dock-pill.ghost-on .neo-ghost-dot {
+  display: inline-block;
+}
+#neogram-dock-pill .neo-quick-ghost {
+  margin-left: 2px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+#neogram-dock-pill.ghost-on .neo-quick-ghost {
+  background: rgba(52, 211, 153, 0.22);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+/* Neogram Studio Overlay Modal */
+#neogram-studio-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(3, 5, 9, 0.68);
+  backdrop-filter: blur(12px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#neogram-studio-backdrop.open {
+  display: flex;
+  animation: neoStudioFade 200ms var(--neo-spring);
+}
+@keyframes neoStudioFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+#neogram-studio-panel {
+  width: 100%;
+  max-width: 640px;
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 24px;
+  background: rgba(11, 14, 20, 0.90);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(34px) saturate(180%);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #f3f6fb;
+  font-family: 'NeogramExo2', sans-serif;
+  padding: 24px;
+  animation: neoStudioPop 260ms var(--neo-spring);
+}
+@keyframes neoStudioPop {
+  from { opacity: 0; transform: scale(0.94) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.neo-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  margin-bottom: 18px;
+  position: relative;
+}
+.neo-close-btn {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.neo-close-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+.neo-emblem {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #06070a;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+}
+.neo-hero h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
+.neo-hero p { margin: 4px 0 0; font-size: 12.5px; color: #94a3b8; }
+
+.neo-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--neo-accent);
+  margin: 18px 0 10px;
+}
+
+.neo-card {
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.neo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.neo-row:last-child { border-bottom: none; }
+.neo-row-info { flex: 1; min-width: 0; }
+.neo-row-title { font-size: 14px; font-weight: 700; color: #f8fafc; }
+.neo-row-sub { font-size: 12px; color: #8c99af; margin-top: 2px; line-height: 1.35; }
+
+.neo-select, .neo-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 11px;
+  padding: 7px 12px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+}
+.neo-select option { background: #0c1018; color: #f8fafc; }
+.neo-btn:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--neo-accent); }
+.neo-btn-primary { background: var(--neo-accent-soft); border-color: var(--neo-accent); color: #ffffff; }
+.neo-btn-danger { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.42); color: #fda4af; }
+
+/* Sleek Toggle Switch */
+.neo-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.neo-switch input { opacity: 0; width: 0; height: 0; }
+.neo-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: background 180ms ease;
+}
+.neo-slider::before {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 2px;
+  top: 2px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 200ms var(--neo-spring);
+}
+.neo-switch input:checked + .neo-slider {
+  background: var(--neo-accent);
+  border-color: var(--neo-accent);
+}
+.neo-switch input:checked + .neo-slider::before {
+  transform: translateX(20px);
+  background: #05080f;
+}
+
+/* Vault List */
+.neo-vault-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.neo-vault-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+}
+.neo-vault-meta {
+  display: flex;
+  justify-content: space-between;
+  color: #94a3b8;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.neo-toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 10200;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(14, 18, 26, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(22px);
+  color: #ffffff;
+  font-family: 'NeogramExo2', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 220ms var(--neo-spring);
+}
+.neo-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 120Hz Liquid Text Particle Canvas Overlay */
+#neogram-liquid-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 9995;
+  pointer-events: none;
+}
