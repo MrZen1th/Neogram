@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="NeogramAppName" translatable="false">Neogram</string>
+    <string name="NeogramStudio">Neogram Studio</string>
+    <string name="NeogramLiquidGlass">Liquid Glass</string>
+    <string name="NeogramGhostMode">Ghost Mode</string>
+</resources>

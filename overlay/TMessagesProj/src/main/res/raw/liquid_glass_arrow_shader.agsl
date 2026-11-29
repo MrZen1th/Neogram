@@ -1,0 +1,128 @@
+// Neogram v3 MusicFlowPrism Pure Crystal Glass Arrow Shader
+uniform shader img;
+
+uniform float2 center;
+uniform float2 size;
+uniform float4 radius;
+uniform float thickness;
+uniform float refract_index;
+uniform float refract_intensity;
+uniform float4 foreground_color_premultiplied;
+uniform float4 arrow;
+uniform float4 arrow_axis;
+
+uniform float neo_chromatic;
+uniform float neo_rim;
+uniform float neo_caustic;
+uniform float2 neo_light;
+uniform float3 neo_tint;
+
+half sdfRect(half2 p, half2 sz, half4 r) {
+  r.xy = (p.x > 0.0) ? r.xy : r.zw;
+  r.x  = (p.y > 0.0) ? r.x  : r.y;
+  half2 q = abs(p) - sz + r.x;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r.x;
+}
+
+float sdArrowEdge(float u, float v) {
+  const float SQ2 = 1.41421356;
+  const float S = 0.70710678;
+  float h = arrow.x, rt = arrow.y, rf = arrow.z;
+  float2 ct = float2(0.0, h - rt);
+  float2 cf = float2(h + (rt + rf) * (SQ2 - 1.0), rf);
+  float2 a = ct + rt * float2(S, S);
+  float2 b = cf - rf * float2(S, S);
+  float2 p = float2(u, v);
+
+  float2 ab = b - a;
+  float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+  float d = length(p - a - ab * t);
+  float2 qt = p - ct;
+  if (qt.y >= qt.x) {
+    d = min(d, abs(length(qt) - rt));
+  }
+  float2 qf = p - cf;
+  if (qf.x <= 0.0 && qf.y <= qf.x) {
+    d = min(d, abs(length(qf) - rf));
+  }
+  d = min(d, length(float2(max(cf.x - u, 0.0), v)));
+
+  float f = u <= a.x ? ct.y + sqrt(max(rt * rt - u * u, 0.0))
+          : u <= b.x ? a.y - (u - a.x)
+          : u <= cf.x ? rf - sqrt(max(rf * rf - (u - cf.x) * (u - cf.x), 0.0))
+          : 0.0;
+  return v < f ? -d : d;
+}
+
+half sdShape(float2 p) {
+  float2 q = p - arrow_axis.xy;
+  float2 dir = arrow_axis.zw;
+  float u = abs(q.x * dir.y - q.y * dir.x);
+  if (u < arrow.w) {
+    float e = (arrow.x + thickness + 2.0) * 0.5;
+    float body = sdfRect(p - dir * e, size + abs(dir) * e, radius);
+    return half(max(body, sdArrowEdge(u, dot(q, dir))));
+  }
+  return sdfRect(p, size, radius);
+}
+
+half4 srcOver(half4 src, half4 dst) {
+    half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
+    float outA = src.a + (1.0 - src.a) * dst.a;
+    return half4(outRGB, outA);
+}
+
+half4 main(in float2 fragCoord) {
+  float2 p = fragCoord - center;
+  half sdRaw = sdShape(p);
+  float2 uv = fragCoord;
+  half sd = min(sdRaw, 0.0);
+  half sdX = sdShape(p + float2(1.0, 0.0));
+  half sdY = sdShape(p + float2(0.0, 1.0));
+
+  half safeThickness = max(thickness, 1.0);
+  half n_cos = max(safeThickness + sd, 0.0) / safeThickness;
+  half n_cos2 = n_cos * n_cos;
+  half n_sin = sqrt(max(1.0 - n_cos2, 0.0001));
+  half2 grad2 = half2(sdX - sdRaw, sdY - sdRaw);
+  half3 normal = normalize(half3(grad2.x * n_cos, grad2.y * n_cos, n_sin));
+
+  half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / max(refract_index, 1.01));
+  half h = sd < -safeThickness ? safeThickness : sqrt(max(sd * (-2.0 * safeThickness - sd), 0.0));
+  half refract_length = (h + 6.0 * safeThickness) / max(-refract_vec.z, 0.12);
+
+  float2 tip = arrow_axis.zw * arrow.x;
+  float2 minUV = center - size + 0.5 + min(tip, 0.0);
+  float2 maxUV = center + size - 0.5 + max(tip, 0.0);
+  float2 baseUV = clamp(uv + refract_vec.xy * refract_length * refract_intensity, minUV, maxUV);
+
+  half edgeNorm = clamp(-sd / max(safeThickness * 1.25, 2.0), 0.0, 1.0);
+  half meniscus = pow(1.0 - edgeNorm, 2.8);
+  half rimSpec = pow(1.0 - edgeNorm, 5.2);
+
+  half4 sampled;
+  if (neo_chromatic > 0.01 && meniscus > 0.02) {
+    float2 dispDir = float2(normalize(grad2 + half2(0.0001, 0.0001)));
+    float2 disp = dispDir * float(meniscus) * neo_chromatic * 2.15;
+    half4 cR = img.eval(clamp(baseUV + disp, minUV, maxUV));
+    half4 cG = img.eval(baseUV);
+    half4 cB = img.eval(clamp(baseUV - disp, minUV, maxUV));
+    sampled = half4(cR.r, cG.g, cB.b, cG.a);
+  } else {
+    sampled = img.eval(baseUV);
+  }
+
+  sampled.rgb = clamp(sampled.rgb * 1.12 + half3(0.045, 0.050, 0.060) * sampled.a, 0.0, 1.0);
+  half4 glass = srcOver(half4(foreground_color_premultiplied), sampled);
+
+  if (neo_rim > 0.01 || neo_caustic > 0.01) {
+    half2 norm2 = normalize(grad2 + half2(0.0001, 0.0001));
+    half2 lDir = normalize(half2(neo_light) + half2(0.0001, 0.0001));
+    half light1 = clamp(dot(norm2, lDir), 0.0, 1.0);
+    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.34 + 0.54 * light1));
+    half3 tintGlow = half3(neo_tint) * (meniscus * neo_rim * 0.07);
+    glass.rgb = clamp(glass.rgb + (whiteRim + tintGlow) * glass.a, 0.0, 1.0);
+  }
+
+  return glass;
+}

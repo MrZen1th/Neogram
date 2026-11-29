@@ -1,2 +1,22 @@
-# Neogram
-Neogram — Liquid Glass + 120Hz Animations + Ghost Mode + Anti-Delete Telegram (exteraGram 13.2.2)
+# ✨ Neogram — Liquid Glass Telegram 13.2.2
+
+<p align="center">
+  <a href="https://github.com/MrZen1th/Neogram/releases/latest">
+    <img src="https://img.shields.io/badge/⬇_Download_APK-Neogram_13.2.2_(arm64)-00b4d8?style=for-the-badge&logo=android&logoColor=white" alt="Download Neogram APK" />
+  </a>
+</p>
+
+**Neogram** — кастомний клієнт Telegram на базі найновішого ядра **exteraGram 13.2.2** із чистим прозорим **Liquid Glass**, плаваючою нижньою скляною капсулою, нативними **120Hz анімаціями** та розширеною приватністю.
+
+## 📥 Як завантажити APK
+1. Натисни на кнопку **Download APK** вище або відкрий розділ **[Releases →](https://github.com/MrZen1th/Neogram/releases/latest)** справа на сторінці репозиторію.
+2. Завантаж **`Neogram-13.2.2-full-arm64.apk`** і встанови на Android (arm64-v8a, повна версія з підтримкою Python `.plugin` плагінів, 120 Гц, Ghost Mode, Антивидалення та Liquid Glass).
+
+## 💎 Основні можливості
+- **Airy Light Liquid Glass Engine** — нативний AGSL-шейдер заломлення, чистий світлий перламутровий фон у Чатах, Контактах і Налаштуваннях, згруповані прозорі картки з тонкою ювелірною обводкою.
+- **Компактна плаваюча нижня капсула** (`BottomNavigationBar.FLOATING`) — легке плаваюче скло з 120Hz-краплею.
+- **Чистий перемикач папок** — повзуча скляна крапля без подвійної зовнішньої рамки.
+- **120Hz Анімація вводу, видалення тексту та рідкий курсор (`NeogramLiquidTextEngine`)** — пружинна поява кожної літери з оптичним розмиттям у фокус, випаровування видалених символів із кристалічними іскрами та плавний ртутний курсор на 120 Гц.
+- **Режим Привида (Ghost Mode)** — приховування прочитання, онлайн-статусу, набору тексту та перегляду сторіс на рівні MTProto.
+- **Антивидалення + Історія редагувань** — збереження видалених повідомлень із міткою, історія змін, обхід заборони скріншотів і пересилки.
+- **Neogram Studio** — повний тюнер скла, фону, 120Hz-пружин і функцій прямо в *Налаштування → Neogram Studio* + підтримка Python-плагінів.

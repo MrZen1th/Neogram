@@ -1,0 +1,805 @@
+#!/usr/bin/env python3
+"""
+Neogram precision source patcher for exteraGram 13.2.2.
+Every patch verifies its match and prints clear diagnostics.
+"""
+import json
+import os
+import re
+import sys
+
+REPO = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
+TMSG = os.path.join(REPO, "TMessagesProj")
+JAVA = os.path.join(TMSG, "src", "main", "java")
+
+
+def read_text(path: str) -> str:
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def write_text(path: str, content: str) -> None:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(content)
+
+
+def patch_once(rel_path: str, target: str, replacement: str, required: bool = True, label: str = "") -> bool:
+    full = os.path.join(REPO, rel_path)
+    if not os.path.exists(full):
+        if required:
+            raise RuntimeError(f"[FAIL] Missing file: {rel_path}")
+        print(f"[SKIP] Missing optional file: {rel_path}")
+        return False
+    text = read_text(full)
+    if replacement in text:
+        print(f"[OK-ALREADY] {label or rel_path}")
+        return True
+    if target not in text:
+        if required:
+            raise RuntimeError(f"[FAIL] Target not found in {rel_path} ({label}):\n{target[:240]}")
+        print(f"[WARN] Optional target not found in {rel_path} ({label})")
+        return False
+    text = text.replace(target, replacement, 1)
+    write_text(full, text)
+    print(f"[PATCHED] {label or rel_path}")
+    return True
+
+
+def patch_regex(rel_path: str, pattern: str, replacement: str, count: int = 1, required: bool = True, label: str = "") -> bool:
+    full = os.path.join(REPO, rel_path)
+    if not os.path.exists(full):
+        if required:
+            raise RuntimeError(f"[FAIL] Missing file: {rel_path}")
+        return False
+    text = read_text(full)
+    new_text, n = re.subn(pattern, replacement, text, count=count, flags=re.MULTILINE)
+    if n == 0:
+        if required:
+            raise RuntimeError(f"[FAIL] Regex did not match in {rel_path} ({label}): {pattern}")
+        print(f"[WARN] Optional regex not matched in {rel_path} ({label})")
+        return False
+    write_text(full, new_text)
+    print(f"[PATCHED x{n}] {label or rel_path}")
+    return True
+
+
+def main():
+    print(f"=== Applying Neogram 13.2.2 Patches to {REPO} ===")
+
+    # 1. Package ID & Branding (gradle.properties, build.gradle, google-services.json, appicons, strings)
+    patch_regex(
+        "gradle.properties",
+        r"^APP_PACKAGE=.*$",
+        "APP_PACKAGE=com.neogram.messenger",
+        label="gradle.properties APP_PACKAGE=com.neogram.messenger",
+    )
+
+    # Ensure APK filename uses Neogram prefix & disable R8 OOM on 16GB CI runners (keeps full release perf & signing)
+    patch_once(
+        "TMessagesProj/build.gradle",
+        'output.outputFileName.set("exteraGram-${appTypeFlavorName}-${buildTypePrefix}${abi}-${formattedDate}.apk")',
+        'output.outputFileName.set("Neogram-${appTypeFlavorName}-${buildTypePrefix}${abi}-${formattedDate}.apk")',
+        required=False,
+        label="APK output filename -> Neogram",
+    )
+    patch_once(
+        "TMessagesProj/build.gradle",
+        "        release {\n"
+        "            jniDebuggable false\n"
+        "            signingConfig signingConfigs.release\n"
+        "            minifyEnabled true\n"
+        "            shrinkResources true",
+        "        release {\n"
+        "            jniDebuggable false\n"
+        "            signingConfig signingConfigs.release\n"
+        "            minifyEnabled false\n"
+        "            shrinkResources false",
+        required=True,
+        label="Disable R8 OOM on CI while preserving full release build",
+    )
+    patch_regex(
+        "gradle.properties",
+        r"^org\.gradle\.jvmargs=.*$",
+        "org.gradle.jvmargs=-Xmx6144M -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8 -XX:+UseParallelGC",
+        required=False,
+        label="Tune Gradle heap to 6GB to avoid GitHub runner OOM",
+    )
+
+    # Update google-services.json package_name to com.neogram.messenger so Firebase initializes cleanly
+    gs_path = os.path.join(TMSG, "google-services.json")
+    if os.path.exists(gs_path):
+        gs_txt = read_text(gs_path).replace("com.exteragram.messenger", "com.neogram.messenger")
+        write_text(gs_path, gs_txt)
+        print("[PATCHED] TMessagesProj/google-services.json -> com.neogram.messenger")
+
+    # Update AndroidManifest-appicons.xml & GeneratedAppIcons.java so launcher aliases match com.neogram.messenger
+    # Use leading quote so Java `package com.exteragram.messenger.appicons;` stays intact!
+    for rel in (
+        "TMessagesProj/src/main/AndroidManifest-appicons.xml",
+        "TMessagesProj/src/main/java/com/exteragram/messenger/appicons/GeneratedAppIcons.java",
+    ):
+        p = os.path.join(REPO, rel)
+        if os.path.exists(p):
+            txt = read_text(p).replace('"com.exteragram.messenger.', '"com.neogram.messenger.')
+            write_text(p, txt)
+            print(f"[PATCHED] {rel} -> \"com.neogram.messenger.*\"")
+
+    # Proguard keep rules for com.neogram.**
+    pg_path = os.path.join(TMSG, "proguard-rules.pro")
+    if os.path.exists(pg_path):
+        pg = read_text(pg_path)
+        if "com.neogram.**" not in pg:
+            pg += "\n# Neogram classes\n-keep class com.neogram.** { *; }\n"
+            write_text(pg_path, pg)
+            print("[PATCHED] proguard-rules.pro keep com.neogram.**")
+
+    # Strings branding (English + Ukrainian)
+    for vals in ("values", "values-uk", "values-ru"):
+        sp = os.path.join(TMSG, "src", "main", "res", vals, "strings.xml")
+        if os.path.exists(sp):
+            s = read_text(sp)
+            s = re.sub(r'(<string name="AppName"[^>]*>)[^<]+(</string>)', r"\1Neogram\2", s)
+            s = re.sub(r'(<string name="AppNameBeta"[^>]*>)[^<]+(</string>)', r"\1Neogram Beta\2", s)
+            write_text(sp, s)
+            print(f"[PATCHED] {vals}/strings.xml AppName -> Neogram")
+
+        ep = os.path.join(TMSG, "src", "main", "res", vals, "extera.xml")
+        if os.path.exists(ep):
+            e = read_text(ep)
+            e = re.sub(r'(<string name="exteraAppName"[^>]*>)[^<]+(</string>)', r"\1Neogram\2", e)
+            e = re.sub(r'(<string name="Preferences"[^>]*>)[^<]+(</string>)', r"\1Neogram Studio\2", e)
+            write_text(ep, e)
+            print(f"[PATCHED] {vals}/extera.xml -> Neogram Studio")
+
+    # 2. BuildVars.java: disable SUPPORTS_PASSKEYS (official-only) for clean custom APP_ID login
+    patch_regex(
+        "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java",
+        r"public static boolean SUPPORTS_PASSKEYS\s*=\s*[^;]+;",
+        "public static boolean SUPPORTS_PASSKEYS = false;",
+        required=False,
+        label="BuildVars SUPPORTS_PASSKEYS = false",
+    )
+
+    # 3. ConnectionsManager.java — Ghost Mode MTProto packet interceptor
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java",
+        "            object = modifiedRequest;\n            object = FeedRequestNormalizer.normalize(currentAccount, object);",
+        "            object = modifiedRequest;\n"
+        "            object = com.neogram.messenger.NeogramGhostController.filterOutgoingRequest(currentAccount, object);\n"
+        "            if (object == null) {\n"
+        "                Utilities.stageQueue.postRunnable(() -> {\n"
+        "                    if (onComplete != null) {\n"
+        "                        onComplete.run(new TLRPC.TL_boolTrue(), null);\n"
+        "                    } else if (onCompleteTimestamp != null) {\n"
+        "                        onCompleteTimestamp.run(new TLRPC.TL_boolTrue(), null, 0);\n"
+        "                    }\n"
+        "                });\n"
+        "                return;\n"
+        "            }\n"
+        "            object = FeedRequestNormalizer.normalize(currentAccount, object);",
+        required=True,
+        label="ConnectionsManager Ghost Mode interceptor",
+    )
+
+    # 4. MessagesStorage.java — Anti-Delete (preserve deleted messages + archive text preview in NeogramHistoryDB)
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java",
+        "    private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {\n"
+        "        SQLiteCursor cursor = null;\n"
+        "        SQLitePreparedStatement state = null;\n"
+        "        try {",
+        "    private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {\n"
+        "        if (com.neogram.messenger.NeogramConfig.getAntiDeleteEnabled() && mode == 0 && messages != null && !messages.isEmpty()) {\n"
+        "            if (dialogId >= 0 || com.neogram.messenger.NeogramConfig.getAntiDeleteChannels()) {\n"
+        "                try {\n"
+        "                    String neoIds = TextUtils.join(\",\", messages);\n"
+        "                    SQLiteCursor neoCur = null;\n"
+        "                    try {\n"
+        "                        String sql = dialogId != 0\n"
+        "                            ? String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE uid = %d AND mid IN(%s)\", dialogId, neoIds)\n"
+        "                            : String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE mid IN(%s)\", neoIds);\n"
+        "                        neoCur = database.queryFinalized(sql);\n"
+        "                        while (neoCur.next()) {\n"
+        "                            long neoDid = neoCur.longValue(0);\n"
+        "                            int neoMid = neoCur.intValue(1);\n"
+        "                            String neoPreview = \"\";\n"
+        "                            NativeByteBuffer neoBuf = neoCur.byteBufferValue(2);\n"
+        "                            if (neoBuf != null) {\n"
+        "                                try {\n"
+        "                                    TLRPC.Message neoMsg = TLRPC.Message.TLdeserialize(neoBuf, neoBuf.readInt32(false), false);\n"
+        "                                    if (neoMsg != null && neoMsg.message != null) neoPreview = neoMsg.message;\n"
+        "                                } catch (Throwable ignore) {}\n"
+        "                                neoBuf.reuse();\n"
+        "                            }\n"
+        "                            com.neogram.messenger.NeogramHistoryDB.markDeleted(currentAccount, neoDid, neoMid, neoPreview);\n"
+        "                        }\n"
+        "                    } finally {\n"
+        "                        if (neoCur != null) neoCur.dispose();\n"
+        "                    }\n"
+        "                } catch (Throwable ignore) {}\n"
+        "                com.neogram.messenger.NeogramHistoryDB.markDeletedBatch(currentAccount, dialogId, messages);\n"
+        "                return new ArrayList<>();\n"
+        "            }\n"
+        "        }\n"
+        "        SQLiteCursor cursor = null;\n"
+        "        SQLitePreparedStatement state = null;\n"
+        "        try {",
+        required=True,
+        label="MessagesStorage Anti-Delete hook",
+    )
+
+    # 5. MessagesStorage.java — Edit History Vault (capture old message text before overwrite)
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java",
+        '                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, read_state, custom_params FROM messages_v2 WHERE mid = %d AND uid = %d LIMIT 1", message.id, MessageObject.getDialogId(message)));\n'
+        "                    if (!cursor.next()) {\n"
+        "                        cursor.dispose();\n"
+        "                        return;\n"
+        "                    }\n"
+        "                    readState = cursor.intValue(1);\n"
+        "                    customParams = cursor.byteBufferValue(2);",
+        '                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, read_state, custom_params, data FROM messages_v2 WHERE mid = %d AND uid = %d LIMIT 1", message.id, MessageObject.getDialogId(message)));\n'
+        "                    if (!cursor.next()) {\n"
+        "                        cursor.dispose();\n"
+        "                        return;\n"
+        "                    }\n"
+        "                    readState = cursor.intValue(1);\n"
+        "                    customParams = cursor.byteBufferValue(2);\n"
+        "                    if (com.neogram.messenger.NeogramConfig.getSaveEditHistory()) {\n"
+        "                        NativeByteBuffer neoOldBuf = cursor.byteBufferValue(3);\n"
+        "                        if (neoOldBuf != null) {\n"
+        "                            try {\n"
+        "                                TLRPC.Message neoOldMsg = TLRPC.Message.TLdeserialize(neoOldBuf, neoOldBuf.readInt32(false), false);\n"
+        "                                if (neoOldMsg != null) {\n"
+        "                                    com.neogram.messenger.NeogramHistoryDB.recordEdit(currentAccount, MessageObject.getDialogId(message), message.id, neoOldMsg.message, message.message);\n"
+        "                                }\n"
+        "                            } catch (Throwable ignore) {}\n"
+        "                            neoOldBuf.reuse();\n"
+        "                        }\n"
+        "                    }",
+        required=True,
+        label="MessagesStorage Edit History Vault hook",
+    )
+
+    # 6. MessagesController.java — Bypass restricted copy/forward
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java",
+        "    public boolean isChatNoForwards(TLRPC.Chat chat) {\n"
+        "        if (chat == null) {",
+        "    public boolean isChatNoForwards(TLRPC.Chat chat) {\n"
+        "        if (com.neogram.messenger.NeogramConfig.getBypassNoForwards()) {\n"
+        "            return false;\n"
+        "        }\n"
+        "        if (chat == null) {",
+        required=True,
+        label="MessagesController bypass isChatNoForwards",
+    )
+
+    # 7. FlagSecureReason.java — Allow screenshots everywhere
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/FlagSecureReason.java",
+        "        if (isSecuredNow(window)) {",
+        "        if (!com.neogram.messenger.NeogramConfig.getAllowScreenshots() && isSecuredNow(window)) {",
+        required=True,
+        label="FlagSecureReason allow screenshots",
+    )
+
+    # 8. MessageObject.java — Save/re-view view-once / self-destructing media
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java",
+        "    public boolean isSecretMedia() {\n"
+        "        if (messageOwner instanceof TLRPC.TL_message_secret) {",
+        "    public boolean isSecretMedia() {\n"
+        "        if (com.neogram.messenger.NeogramConfig.getSaveViewOnceMedia()) {\n"
+        "            return false;\n"
+        "        }\n"
+        "        if (messageOwner instanceof TLRPC.TL_message_secret) {",
+        required=True,
+        label="MessageObject saveViewOnceMedia hook",
+    )
+
+    # 9. GlassEngine.java — Force Liquid Glass & Blur ON everywhere when Neogram Liquid Glass is active
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/utils/glass/GlassEngine.java",
+        "        final boolean isBlurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);\n"
+        "        final boolean isLiquidGlassEnabled = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);",
+        "        final boolean neoForce = com.neogram.messenger.NeogramConfig.getLiquidGlassEverywhere() && com.neogram.messenger.NeogramConfig.getGlassForceAlwaysOn();\n"
+        "        final boolean isBlurEnabled = neoForce || LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);\n"
+        "        final boolean isLiquidGlassEnabled = neoForce || LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);",
+        required=True,
+        label="GlassEngine force Liquid Glass & Blur ON",
+    )
+
+    # 10. BlurredBackgroundDrawable.java — Liquid Glass Everywhere + Crystal Translucency & Specular Rim Tuning
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java",
+        "    private boolean isLiquidGlassEffectEnabled() {\n"
+        "        return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;\n"
+        "    }",
+        "    private boolean isLiquidGlassEffectEnabled() {\n"
+        "        boolean allowed = liquidGlassEffectAllowed || com.neogram.messenger.NeogramConfig.getLiquidGlassEverywhere();\n"
+        "        return allowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;\n"
+        "    }",
+        required=True,
+        label="BlurredBackgroundDrawable Liquid Glass everywhere",
+    )
+
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java",
+        "        backgroundColor = colorProvider.getBackgroundColor();\n"
+        "        shadowColor = drawShadow ? colorProvider.getShadowColor() : 0;\n"
+        "        strokeColorTop = glare ? colorProvider.getStrokeColorTop() : 0;\n"
+        "        strokeColorBottom = glare ? colorProvider.getStrokeColorBottom() : 0;",
+        "        backgroundColor = com.neogram.messenger.NeogramGlassEngine.tuneGlassBackgroundColor(colorProvider.getBackgroundColor());\n"
+        "        shadowColor = drawShadow ? colorProvider.getShadowColor() : 0;\n"
+        "        strokeColorTop = glare ? com.neogram.messenger.NeogramGlassEngine.tuneGlassStrokeTop(colorProvider.getStrokeColorTop()) : 0;\n"
+        "        strokeColorBottom = glare ? com.neogram.messenger.NeogramGlassEngine.tuneGlassStrokeBottom(colorProvider.getStrokeColorBottom()) : 0;",
+        required=True,
+        label="BlurredBackgroundDrawable crystal tint & Fresnel rim",
+    )
+
+    # 11. LiquidGlassEffect.java — Optical Refraction, Chromatic RGB Dispersion & Gyroscope Fresnel Rim
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java",
+        '            shader.setFloatUniform("thickness", thickness * scale);\n'
+        '            shader.setFloatUniform("refract_intensity", this.intensity = intensity);\n'
+        '            shader.setFloatUniform("refract_index", this.index = index);\n'
+        '            shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);',
+        '            float neoThickness = com.neogram.messenger.NeogramGlassEngine.scaleThickness(thickness);\n'
+        '            float neoIntensity = com.neogram.messenger.NeogramGlassEngine.scaleRefractionIntensity(intensity);\n'
+        '            float neoIndex = com.neogram.messenger.NeogramGlassEngine.scaleRefractionIndex(index);\n'
+        '            shader.setFloatUniform("thickness", neoThickness * scale);\n'
+        '            shader.setFloatUniform("refract_intensity", this.intensity = neoIntensity);\n'
+        '            shader.setFloatUniform("refract_index", this.index = neoIndex);\n'
+        '            shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);\n'
+        '            com.neogram.messenger.NeogramGlassEngine.applyShaderUniforms(shader);',
+        required=True,
+        label="LiquidGlassEffect optical uniforms & scaling",
+    )
+
+    # Also ensure plainShader receives default Neogram uniforms on construction so first draw never misses uniforms
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java",
+        '        shader = plainShader = new RuntimeShader(shaderCode);\n'
+        '        node.setRenderEffect(effect = RenderEffect.createRuntimeShaderEffect(shader, "img"));',
+        '        shader = plainShader = new RuntimeShader(shaderCode);\n'
+        '        com.neogram.messenger.NeogramGlassEngine.applyShaderUniforms(shader);\n'
+        '        node.setRenderEffect(effect = RenderEffect.createRuntimeShaderEffect(shader, "img"));',
+        required=True,
+        label="LiquidGlassEffect initial shader uniforms",
+    )
+
+    # 12. ChatMessageCell.java — Deleted Message Badge + Liquid Glass Message Bubbles
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java",
+        "        return LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);\n"
+        "    }\n"
+        "\n"
+        "    void measureTime(MessageObject messageObject) {",
+        "        CharSequence neoBaseTime = LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);\n"
+        "        if (current != null && com.neogram.messenger.NeogramHistoryDB.isDeleted(current.currentAccount, current.getDialogId(), current.getId())) {\n"
+        "            return new SpannableStringBuilder(com.neogram.messenger.NeogramConfig.getDeletedBadgeLabel()).append(\" \").append(neoBaseTime);\n"
+        "        }\n"
+        "        return neoBaseTime;\n"
+        "    }\n"
+        "\n"
+        "    void measureTime(MessageObject messageObject) {",
+        required=True,
+        label="ChatMessageCell Deleted Badge in timestamp",
+    )
+
+    # Liquid Glass Message Bubbles (translucent alpha + specular rim highlight)
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java",
+        "                currentSelectedBackgroundAlpha = 0;\n"
+        "                currentBackgroundDrawable.setAlpha((int) (255 * alphaInternal));\n"
+        "                currentBackgroundDrawable.drawCached(canvas, backgroundCacheParams, widePosts);",
+        "                currentSelectedBackgroundAlpha = 0;\n"
+        "                currentBackgroundDrawable.setAlpha(com.neogram.messenger.NeogramGlassEngine.tuneBubbleAlpha((int) (255 * alphaInternal)));\n"
+        "                currentBackgroundDrawable.drawCached(canvas, backgroundCacheParams, widePosts);\n"
+        "                if (com.neogram.messenger.NeogramConfig.getGlassBubbles()) {\n"
+        "                    android.graphics.Rect nb = currentBackgroundDrawable.getBounds();\n"
+        "                    com.neogram.messenger.NeogramGlassEngine.drawBubbleGlassRim(canvas, nb.left, nb.top, nb.right, nb.bottom, dp(SharedConfig.bubbleRadius), alphaInternal);\n"
+        "                }",
+        required=True,
+        label="ChatMessageCell Liquid Glass bubbles & rim",
+    )
+
+    # 13. LaunchActivity.java — Boot Neogram defaults, 120Hz OnePlus 12 LTPO lock, Vault cache & Gyro light
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+        "        instance = this;\n"
+        "        ApplicationLoader.postInitApplication();",
+        "        instance = this;\n"
+        "        ApplicationLoader.postInitApplication();\n"
+        "        com.neogram.messenger.NeogramGlassEngine.applyFirstBootDefaults(false);\n"
+        "        com.neogram.messenger.NeogramGlassEngine.applyOnePlus120Hz(this);\n"
+        "        com.neogram.messenger.NeogramHistoryDB.warmCache();",
+        required=True,
+        label="LaunchActivity Neogram bootstrap & 120Hz",
+    )
+
+    patch_regex(
+        "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+        r"(protected void onResume\(\)\s*\{\s*\n\s*super\.onResume\(\);)",
+        r"\1\n        com.neogram.messenger.NeogramGlassEngine.applyOnePlus120Hz(this);\n        com.neogram.messenger.NeogramGyroLight.start(this);",
+        required=False,
+        label="LaunchActivity onResume 120Hz + GyroLight",
+    )
+
+    patch_regex(
+        "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+        r"(protected void onPause\(\)\s*\{\s*\n\s*super\.onPause\(\);)",
+        r"\1\n        com.neogram.messenger.NeogramGyroLight.stop();",
+        required=False,
+        label="LaunchActivity onPause GyroLight stop",
+    )
+
+    # 14. SettingsActivity.java — Open NeogramStudioActivity directly from Settings!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+        "            case -1:\n"
+        "                presentSettingFragment(new MainPreferencesActivity());\n"
+        "                break;",
+        "            case -1:\n"
+        "                presentSettingFragment(new com.neogram.messenger.ui.NeogramStudioActivity());\n"
+        "                break;",
+        required=True,
+        label="SettingsActivity -> NeogramStudioActivity",
+    )
+
+    # Also add Neogram Studio top entry in MainPreferencesActivity.kt in case anything navigates there directly
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/preferences/MainPreferencesActivity.kt",
+        '        items.add(UItem.asHeader(getString(R.string.Categories)))',
+        '        items.add(UItem.asHeader("Neogram Studio"))\n'
+        '        items.add(uButton(999, "Відкрити Neogram Studio", R.drawable.msg_theme, value = "Liquid Glass & Ghost", searchable = false))\n'
+        '        items.add(UItem.asHeader(getString(R.string.Categories)))',
+        required=False,
+        label="MainPreferencesActivity Neogram Studio shortcut",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/preferences/MainPreferencesActivity.kt",
+        "        if (item.id <= 0 || item.id > PreferenceItem.entries.size) return",
+        "        if (item.id == 999) { presentFragment(com.neogram.messenger.ui.NeogramStudioActivity()); return }\n"
+        "        if (item.id <= 0 || item.id > PreferenceItem.entries.size) return",
+        required=False,
+        label="MainPreferencesActivity Neogram Studio click handler",
+    )
+
+    # =========================================================================
+    # V2: SMOKED CRYSTAL MINIMAL UI, STUDIO BACKDROP & 120HZ SPRING MOTION
+    # =========================================================================
+
+    # 15. RecyclerListView.java — Smoked Crystal Floating Glass Pills + 120Hz Tactile Press Spring
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java",
+        "    private void drawSectionBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {\n"
+        "        drawSectionBackground.run(canvas, rect, topRadius, bottomRadius, alpha);\n"
+        "    }",
+        "    private void drawSectionBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {\n"
+        "        if (com.neogram.messenger.NeogramCrystalRenderer.drawCrystalSection(canvas, rect, topRadius, bottomRadius, alpha)) {\n"
+        "            return;\n"
+        "        }\n"
+        "        drawSectionBackground.run(canvas, rect, topRadius, bottomRadius, alpha);\n"
+        "    }",
+        required=True,
+        label="RecyclerListView Smoked Crystal section pills",
+    )
+
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java",
+        "        drawSectionBackground.run(\n"
+        "                canvas,\n"
+        "                AndroidUtilities.rectTmp,\n"
+        "                getSegmentedSectionTopRadius(child, AndroidUtilities.rectTmp),\n"
+        "                getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp),\n"
+        "                child.getAlpha()\n"
+        "        );",
+        "        float neoTopR = getSegmentedSectionTopRadius(child, AndroidUtilities.rectTmp);\n"
+        "        float neoBotR = getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp);\n"
+        "        if (!com.neogram.messenger.NeogramCrystalRenderer.drawCrystalSection(canvas, AndroidUtilities.rectTmp, neoTopR, neoBotR, child.getAlpha())) {\n"
+        "            drawSectionBackground.run(canvas, AndroidUtilities.rectTmp, neoTopR, neoBotR, child.getAlpha());\n"
+        "        }",
+        required=True,
+        label="RecyclerListView Smoked Crystal segmented pills",
+    )
+
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/RecyclerListView.java",
+        "    @Override\n"
+        "    public boolean onTouchEvent(MotionEvent e) {\n"
+        "        if (fastScroll != null && fastScroll.pressed) {",
+        "    @Override\n"
+        "    public boolean onTouchEvent(MotionEvent e) {\n"
+        "        com.neogram.messenger.NeogramMotionEngine.onRecyclerTouch(this, e);\n"
+        "        if (fastScroll != null && fastScroll.pressed) {",
+        required=True,
+        label="RecyclerListView 120Hz liquid touch spring",
+    )
+
+    # 16. BasePreferencesActivity.kt — Smoked Silver Studio Backdrop + 120Hz Cascade Reveal
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt",
+        "        val contentView = HeaderContentView(context)\n"
+        "        contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray))",
+        "        val contentView = HeaderContentView(context)\n"
+        "        if (!com.neogram.messenger.NeogramCrystalRenderer.applyBackdropIfEnabled(contentView)) {\n"
+        "            contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray))\n"
+        "        }",
+        required=True,
+        label="BasePreferencesActivity Smoked Silver Studio Backdrop",
+    )
+
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt",
+        "        override fun updateColors() {\n"
+        "            setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray))\n"
+        "        }",
+        "        override fun updateColors() {\n"
+        "            if (!com.neogram.messenger.NeogramCrystalRenderer.applyBackdropIfEnabled(this)) {\n"
+        "                setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray))\n"
+        "            }\n"
+        "        }",
+        required=True,
+        label="BasePreferencesActivity HeaderContentView backdrop updateColors",
+    )
+
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt",
+        "        fragmentView = contentView\n"
+        "        return fragmentView",
+        "        com.neogram.messenger.NeogramMotionEngine.runCascadeEntrance(listView)\n"
+        "        fragmentView = contentView\n"
+        "        return fragmentView",
+        required=True,
+        label="BasePreferencesActivity 120Hz cascade entrance",
+    )
+
+    # 17. SettingsActivity.java — Airy Pearl Studio Backdrop (never pitch black!) + 120Hz Cascade Reveal
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+        "        ViewCompat.setOnApplyWindowInsetsListener(contentView, this::onApplyWindowInsets);\n"
+        "        return fragmentView = contentView;",
+        "        com.neogram.messenger.NeogramCrystalRenderer.applyBackdropIfEnabled(contentView);\n"
+        "        if (listView != null && com.neogram.messenger.NeogramConfig.isStudioBackdropEnabled()) {\n"
+        "            listView.setBackgroundColor(0);\n"
+        "        }\n"
+        "        com.neogram.messenger.NeogramMotionEngine.runCascadeEntrance(listView);\n"
+        "        ViewCompat.setOnApplyWindowInsetsListener(contentView, this::onApplyWindowInsets);\n"
+        "        return fragmentView = contentView;",
+        required=True,
+        label="SettingsActivity Pearl Studio Backdrop & 120Hz cascade",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+        "        listView.invalidate();\n"
+        "    }\n",
+        "        if (contentView != null) {\n"
+        "            com.neogram.messenger.NeogramCrystalRenderer.applyBackdropIfEnabled(contentView);\n"
+        "        }\n"
+        "        if (listView != null && com.neogram.messenger.NeogramConfig.isStudioBackdropEnabled()) {\n"
+        "            listView.setBackgroundColor(0);\n"
+        "        }\n"
+        "        listView.invalidate();\n"
+        "    }\n",
+        required=False,
+        label="SettingsActivity updateColors preserve Pearl Studio Backdrop",
+    )
+
+    # 18. DialogsActivity.java — Smoked Silver Studio Backdrop on main chat list
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+        "        ContentView contentView = new ContentView(context);\n"
+        "        fragmentView = contentView;",
+        "        ContentView contentView = new ContentView(context);\n"
+        "        com.neogram.messenger.NeogramCrystalRenderer.applyBackdropIfEnabled(contentView);\n"
+        "        fragmentView = contentView;",
+        required=True,
+        label="DialogsActivity Smoked Silver Studio Backdrop",
+    )
+
+    # 19. ActionBarLayout.java — Hyper-Fluid 120Hz Spring Transition Physics (340f / 0.87 instead of stiff 900f / 1.0)
+    patch_regex(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java",
+        r"springForce\.setStiffness\(SPRING_STIFFNESS\);\s*\n\s*springForce\.setDampingRatio\(1f\);",
+        "springForce.setStiffness(com.neogram.messenger.NeogramMotionEngine.getTransitionStiffness());\n"
+        "            springForce.setDampingRatio(com.neogram.messenger.NeogramMotionEngine.getTransitionDamping());",
+        count=0,
+        required=True,
+        label="ActionBarLayout 120Hz silky spring physics",
+    )
+
+    # 20. WindowTransitionAnimationHelper.java — 120Hz Speed Scaling + 3D Depth Parallax
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/WindowTransitionAnimationHelper.java",
+        "        return Math.max(1f, DURATION * scale);",
+        "        return Math.max(1f, com.neogram.messenger.NeogramMotionEngine.scaleDuration(DURATION) * scale);",
+        required=True,
+        label="WindowTransitionAnimationHelper duration tuning",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/WindowTransitionAnimationHelper.java",
+        "        if (entering != null) {\n"
+        "            entering.setTranslationX(open ? distance - slide : slide - distance);\n"
+        "            entering.setAlpha(open ? fade(clamped, ENTER_FADE_IN_OFFSET, ENTER_FADE_IN_DURATION) : 1f);\n"
+        "        }\n"
+        "        if (exiting != null) {\n"
+        "            exiting.setTranslationX(open ? -slide : slide);\n"
+        "            exiting.setAlpha(open ? 1f : 1f - fade(clamped, EXIT_FADE_OUT_OFFSET, EXIT_FADE_OUT_DURATION));\n"
+        "        }",
+        "        if (entering != null) {\n"
+        "            entering.setTranslationX(open ? distance - slide : slide - distance);\n"
+        "            entering.setAlpha(open ? fade(clamped, ENTER_FADE_IN_OFFSET, ENTER_FADE_IN_DURATION) : 1f);\n"
+        "            com.neogram.messenger.NeogramMotionEngine.resetDepthScale(entering);\n"
+        "        }\n"
+        "        if (exiting != null) {\n"
+        "            exiting.setTranslationX(open ? -slide : slide);\n"
+        "            exiting.setAlpha(open ? 1f : 1f - fade(clamped, EXIT_FADE_OUT_OFFSET, EXIT_FADE_OUT_DURATION));\n"
+        "            com.neogram.messenger.NeogramMotionEngine.applyDepthScale(exiting, open ? 1f - clamped : clamped);\n"
+        "        }",
+        required=True,
+        label="WindowTransitionAnimationHelper 3D depth parallax",
+    )
+
+    # 21. AlertDialog.java — Razor-Sharp Smoked Crystal Glass Dialogs + 120Hz Spring Pop-in
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/AlertDialog.java",
+        "        if (progressStyle != ALERT_TYPE_SPINNER || blurredBackground) {\n"
+        "            shadowDrawable = context.getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();\n"
+        "            blurOpacity = progressStyle == ALERT_TYPE_SPINNER ? 0.55f : (isDark ? 0.80f : 0.985f);\n"
+        "            shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));\n"
+        "            shadowDrawable.getPadding(backgroundPaddings);\n"
+        "        }",
+        "        if (progressStyle != ALERT_TYPE_SPINNER || blurredBackground) {\n"
+        "            shadowDrawable = context.getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();\n"
+        "            blurOpacity = progressStyle == ALERT_TYPE_SPINNER ? 0.55f : (isDark ? 0.80f : 0.985f);\n"
+        "            shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));\n"
+        "            shadowDrawable.getPadding(backgroundPaddings);\n"
+        "            if (isDark && progressStyle == ALERT_TYPE_MESSAGE && com.neogram.messenger.NeogramConfig.getCrystalGlassPills()) {\n"
+        "                shadowDrawable = com.neogram.messenger.NeogramCrystalRenderer.createCrystalDialogDrawable();\n"
+        "            }\n"
+        "        }",
+        required=True,
+        label="AlertDialog razor-sharp Smoked Crystal background",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/AlertDialog.java",
+        "        shownAt = System.currentTimeMillis();\n"
+        "        SensitiveRequestConfirmation.onDialogShown(this);",
+        "        shownAt = System.currentTimeMillis();\n"
+        "        if (getWindow() != null) {\n"
+        "            com.neogram.messenger.NeogramMotionEngine.animateDialogPopIn(getWindow().getDecorView());\n"
+        "        }\n"
+        "        SensitiveRequestConfirmation.onDialogShown(this);",
+        required=True,
+        label="AlertDialog 120Hz spring pop-in",
+    )
+
+    # 22. BottomNavigationBar.kt & ExteraConfig.kt — Default to compact FLOATING Liquid Glass bottom pill dock!
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/config/BottomNavigationBar.kt",
+        "private var mode = SHOW",
+        "private var mode = FLOATING",
+        required=True,
+        label="BottomNavigationBar default mode = FLOATING",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt",
+        'setMode(preferences.getInt("bottomNavigationBarMode", SHOW))',
+        'setMode(preferences.getInt("bottomNavigationBarMode", com.exteragram.messenger.config.FLOATING))',
+        required=False,
+        label="ExteraConfig bottomNavigationBarMode default FLOATING",
+    )
+
+    # 23. FilterTabsView.java — Sliding MusicFlow Liquid Glass Capsule & Magnifying Droplet for Folders (Усі · ЛС · Особисті · Plugins)!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java",
+        "            final int y = height / 2 - dp(14);\n"
+        "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
+        "            selectorDrawable.setAlpha(31);\n"
+        "            selectorDrawable.draw(canvas);",
+        "            final int y = height / 2 - dp(15);\n"
+        "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(30));\n"
+        "            if (!com.neogram.messenger.NeogramCrystalRenderer.drawFolderSelectorGlass(canvas, selectorDrawable.getBounds(), listView.getAlpha())) {\n"
+        "                selectorDrawable.setAlpha(31);\n"
+        "                selectorDrawable.draw(canvas);\n"
+        "            }",
+        required=True,
+        label="FilterTabsView sliding Liquid Glass droplet selector",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java",
+        "    @Override\n"
+        "    protected void dispatchDraw(@NonNull Canvas canvas) {\n"
+        "        canvas.save();\n"
+        "        canvas.clipPath(clipPath);\n"
+        "        super.dispatchDraw(canvas);\n"
+        "        canvas.restore();\n"
+        "    }",
+        "    @Override\n"
+        "    protected void dispatchDraw(@NonNull Canvas canvas) {\n"
+        "        com.neogram.messenger.NeogramCrystalRenderer.drawFolderTrackGlass(canvas, getMeasuredWidth(), getMeasuredHeight(), listView != null ? listView.getAlpha() : 1f);\n"
+        "        canvas.save();\n"
+        "        canvas.clipPath(clipPath);\n"
+        "        super.dispatchDraw(canvas);\n"
+        "        canvas.restore();\n"
+        "    }",
+        required=True,
+        label="FilterTabsView outer transparent Liquid Glass capsule",
+    )
+
+    # 24. ContactsActivity.java — Airy Pearl Studio Backdrop (fixes pitch-black Contacts!) + transparent listView
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java",
+        "        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());",
+        "        if (!com.neogram.messenger.NeogramCrystalRenderer.applyBackdropIfEnabled(contentView)) {\n"
+        "            ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());\n"
+        "        }",
+        required=True,
+        label="ContactsActivity Pearl Studio Backdrop",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java",
+        "        contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));",
+        "        if (com.neogram.messenger.NeogramConfig.isStudioBackdropEnabled()) {\n"
+        "            listView.setBackgroundColor(0);\n"
+        "        }\n"
+        "        contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));",
+        required=True,
+        label="ContactsActivity transparent listView over Pearl Backdrop",
+    )
+
+    # 25. EditTextBoldCursor.java — Native 120Hz Liquid Glass Typing, Ghost-Glyph Deletion & Mercury Cursor!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java",
+        "    @Override\n"
+        "    protected void onDraw(Canvas canvas) {\n"
+        "        drawHint(canvas);",
+        "    @Override\n"
+        "    protected void onDraw(Canvas canvas) {\n"
+        "        com.neogram.messenger.NeogramLiquidTextEngine.beforeDraw(this);\n"
+        "        drawHint(canvas);",
+        required=True,
+        label="EditTextBoldCursor 120Hz Liquid Text beforeDraw",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java",
+        "        /*if (errorLayout != null) {\n"
+        "            canvas.save();\n"
+        "            canvas.translate(getScrollX(), lineY + AndroidUtilities.dp(3));\n"
+        "            errorLayout.draw(canvas);\n"
+        "            canvas.restore();\n"
+        "        }*/\n"
+        "    }",
+        "        /*if (errorLayout != null) {\n"
+        "            canvas.save();\n"
+        "            canvas.translate(getScrollX(), lineY + AndroidUtilities.dp(3));\n"
+        "            errorLayout.draw(canvas);\n"
+        "            canvas.restore();\n"
+        "        }*/\n"
+        "        com.neogram.messenger.NeogramLiquidTextEngine.afterDraw(this, canvas);\n"
+        "    }",
+        required=True,
+        label="EditTextBoldCursor 120Hz Liquid Text afterDraw",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/EditTextBoldCursor.java",
+        "    protected void drawCursor(Canvas canvas, GradientDrawable drawable) {\n"
+        "        drawable.draw(canvas);\n"
+        "    }",
+        "    protected void drawCursor(Canvas canvas, GradientDrawable drawable) {\n"
+        "        if (com.neogram.messenger.NeogramLiquidTextEngine.drawLiquidCursor(this, canvas)) {\n"
+        "            return;\n"
+        "        }\n"
+        "        drawable.draw(canvas);\n"
+        "    }",
+        required=True,
+        label="EditTextBoldCursor 120Hz Spring Liquid Mercury Cursor",
+    )
+
+    print("=== All Neogram v4 (Airy Light Pearl Glass + Grouped Cards + Compact Floating Dock + 120Hz Liquid Text) patches applied cleanly! ===")
+
+
+if __name__ == "__main__":
+    main()

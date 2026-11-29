@@ -1,0 +1,94 @@
+uniform shader img;
+
+uniform float2 center;
+uniform float2 size;
+uniform float4 radius;
+uniform float thickness;
+uniform float refract_index;
+uniform float refract_intensity;
+uniform float4 foreground_color_premultiplied;
+
+// Neogram v3 MusicFlowPrism Pure Crystal Transparent Liquid Glass uniforms
+uniform float neo_chromatic;
+uniform float neo_rim;
+uniform float neo_caustic;
+uniform float2 neo_light;
+uniform float3 neo_tint;
+
+half sdfRect(half2 p, half4 r) {
+  r.xy = (p.x > 0.0) ? r.xy : r.zw;
+  r.x  = (p.y > 0.0) ? r.x  : r.y;
+  half2 q = abs(p) - size + r.x;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r.x;
+}
+
+half4 srcOver(half4 src, half4 dst) {
+    half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
+    float outA = src.a + (1.0 - src.a) * dst.a;
+    return half4(outRGB, outA);
+}
+
+half4 main(in float2 fragCoord) {
+  half2 p = fragCoord - center;
+  half sdRaw = sdfRect(p, radius);
+  half2 uv = fragCoord;
+  half sd = min(sdRaw, 0.0);
+  half sdX = sdfRect(p + half2(1.0, 0.0), radius);
+  half sdY = sdfRect(p + half2(0.0, 1.0), radius);
+
+  half safeThickness = max(thickness, 1.0);
+  half n_cos = max(safeThickness + sd, 0.0) / safeThickness;
+  half n_cos2 = n_cos * n_cos;
+  half n_sin = sqrt(max(1.0 - n_cos2, 0.0001));
+  half2 grad2 = half2(sdX - sdRaw, sdY - sdRaw);
+  half3 normal = normalize(half3(grad2.x * n_cos, grad2.y * n_cos, n_sin));
+
+  half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / max(refract_index, 1.01));
+  half h = sd < -safeThickness ? safeThickness : sqrt(max(sd * (-2.0 * safeThickness - sd), 0.0));
+  half refract_length = (h + 6.0 * safeThickness) / max(-refract_vec.z, 0.12);
+
+  half2 shift = refract_vec.xy * refract_length * refract_intensity;
+  half2 minUV = center - size + 0.5;
+  half2 maxUV = center + size - 0.5;
+  half2 baseUV = clamp(uv + shift, minUV, maxUV);
+
+  // MusicFlowPrism curved lens meniscus & specular rim profile (pure transparent crystal, ZERO soap!)
+  half edgeNorm = clamp(-sd / max(safeThickness * 1.25, 2.0), 0.0, 1.0);
+  half meniscus = pow(1.0 - edgeNorm, 2.8);
+  half rimSpec = pow(1.0 - edgeNorm, 5.2);
+
+  half4 sampled;
+  if (neo_chromatic > 0.01 && meniscus > 0.02) {
+    half2 dispDir = normalize(grad2 + half2(0.0001, 0.0001));
+    half2 disp = dispDir * meniscus * neo_chromatic * 2.15;
+    half4 cR = img.eval(clamp(baseUV + disp, minUV, maxUV));
+    half4 cG = img.eval(baseUV);
+    half4 cB = img.eval(clamp(baseUV - disp, minUV, maxUV));
+    sampled = half4(cR.r, cG.g, cB.b, cG.a);
+  } else {
+    sampled = img.eval(baseUV);
+  }
+
+  // Crystal bright transparent glass body (matches MusicFlowPrism LiquidGlassDock clarity!)
+  sampled.rgb = clamp(sampled.rgb * 1.12 + half3(0.045, 0.050, 0.060) * sampled.a, 0.0, 1.0);
+  half4 glass = srcOver(half4(foreground_color_premultiplied), sampled);
+
+  if (neo_rim > 0.01 || neo_caustic > 0.01) {
+    half2 norm2 = normalize(grad2 + half2(0.0001, 0.0001));
+    half2 lDir = normalize(half2(neo_light) + half2(0.0001, 0.0001));
+    half light1 = clamp(dot(norm2, lDir), 0.0, 1.0);
+    half light2 = clamp(dot(norm2, normalize(-lDir + half2(0.15, 0.22))), 0.0, 1.0);
+
+    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.34 + 0.54 * light1 + 0.14 * light2));
+    half3 tintGlow = half3(neo_tint) * (meniscus * neo_rim * 0.07);
+
+    // Smooth normalized soft upper glass sheen (ZERO horizontal line/stripe!)
+    half safeSizeY = max(size.y, 1.0);
+    half yNorm = clamp((p.y + safeSizeY) / (safeSizeY * 2.0), 0.0, 1.0);
+    half topSoft = pow(1.0 - yNorm, 3.0) * neo_caustic * 0.065;
+
+    glass.rgb = clamp(glass.rgb + (whiteRim + tintGlow + half3(topSoft)) * glass.a, 0.0, 1.0);
+  }
+
+  return glass;
+}

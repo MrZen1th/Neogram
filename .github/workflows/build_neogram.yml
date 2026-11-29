@@ -1,0 +1,145 @@
+name: Build Neogram (exteraGram 13.2.2 Core)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-neogram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout Neogram overlay & scripts
+        uses: actions/checkout@v4
+        with:
+          path: neogram
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Set up Python 3.11 (for full flavor Python Plugin SDK)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Pillow for Neogram Liquid Glass icon generation
+        run: python3 -m pip install --quiet pillow
+
+      - name: Clone exteraGram v13.2.2 with submodules
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --branch v13.2.2 --recursive --shallow-submodules https://github.com/exteraSquad/exteraGram.git upstream
+          cd upstream
+          git log -1 --oneline
+
+      - name: Cache Gradle & Native C++ Build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            upstream/TMessagesProj/.cxx
+          key: neogram-gradle-cxx-13.2.2-${{ runner.os }}
+          restore-keys: |
+            neogram-gradle-cxx-13.2.2-
+            neogram-gradle-13.2.2-
+
+      - name: Provision Android SDK (37.0), NDK 29, CMake 4.1.2
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SM="$(command -v sdkmanager || echo "$SDK/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+
+          "$SM" "platform-tools" "build-tools;36.0.0" "platforms;android-37.0" "ndk;29.0.14206865" "cmake;4.1.2"
+
+          PY311="$(which python3.11 || which python3)"
+          printf 'sdk.dir=%s\npython.build=%s\n' "$SDK" "$PY311" > upstream/local.properties
+          cat upstream/local.properties
+
+      - name: Apply Neogram Overlay, AGSL Shaders, Liquid Glass Icons & Source Patches
+        run: |
+          set -euo pipefail
+          cp -rf neogram/overlay/. upstream/
+          python3 neogram/scripts/apply_neogram.py upstream
+          python3 neogram/scripts/gen_neogram_icons.py upstream/TMessagesProj
+
+      - name: Configure API_KEYS and Neogram Signing Keystore
+        env:
+          NEOGRAM_APP_ID: ${{ secrets.NEOGRAM_APP_ID }}
+          NEOGRAM_APP_HASH: ${{ secrets.NEOGRAM_APP_HASH }}
+          NEOGRAM_MAPS_API: ${{ secrets.NEOGRAM_MAPS_API }}
+        run: |
+          set -euo pipefail
+          APP_ID="${NEOGRAM_APP_ID:-34710776}"
+          APP_HASH="${NEOGRAM_APP_HASH:-95246192dbd8a64e3a6242a00119b547}"
+          MAPS_API="${NEOGRAM_MAPS_API:-AIzaSyDummyMapsKeyForNeogram123456}"
+
+          cat << EOF > upstream/API_KEYS
+          APP_ID = ${APP_ID}
+          APP_HASH = "${APP_HASH}"
+          MAPS_V2_API = ${MAPS_API}
+          SIGNING_KEY_STORE_PASSWORD = neogram_store_pass
+          SIGNING_KEY_ALIAS = neogram
+          SIGNING_KEY_PASSWORD = neogram_store_pass
+          EOF
+
+          mkdir -p upstream/TMessagesProj/config
+          if [ -f neogram/keystore/neogram.jks ]; then
+            cp -f neogram/keystore/neogram.jks upstream/TMessagesProj/config/exteraGram.jks
+          else
+            keytool -genkeypair -v \
+              -keystore upstream/TMessagesProj/config/exteraGram.jks \
+              -alias neogram \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass neogram_store_pass -keypass neogram_store_pass \
+              -dname "CN=Neogram, OU=OnePlus12, O=MrZen1th, L=UA, ST=UA, C=UA"
+          fi
+          echo "[OK] Keystore and API_KEYS ready"
+
+      - name: Build Neogram Full ARM64 Release APK (OnePlus 12)
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :TMessagesProj:assembleFullArm64Release --stacktrace --no-daemon --max-workers=3
+          echo "=== Built APKs ==="
+          find TMessagesProj/build/outputs/apk -name "*.apk" -exec ls -lh {} +
+
+      - name: Verify APK & Prepare Artifact
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          APK="$(find upstream/TMessagesProj/build/outputs/apk/fullArm64/release -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          cp -f "$APK" out/Neogram-13.2.2-full-arm64.apk
+          BT="$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)"
+          "$BT/apksigner" verify --print-certs out/Neogram-13.2.2-full-arm64.apk | head -n 6
+          ls -lh out/Neogram-13.2.2-full-arm64.apk
+
+      - name: Upload Neogram APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Neogram-13.2.2-arm64
+          path: out/Neogram-13.2.2-full-arm64.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release with APK (Right Sidebar Download)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="v13.2.2-b${{ github.run_number }}"
+          TITLE="Neogram 13.2.2 (Build #${{ github.run_number }})"
+          NOTES="### ✨ Neogram 13.2.2 — Full Liquid Glass Edition\n\n- Airy Light Liquid Glass + Compact Floating Bottom Dock\n- 120Hz Spring Animations + Native 120Hz Liquid Typing, Deletion & Mercury Cursor\n- Ghost Mode, Anti-Delete Vault, Neogram Studio + Python Plugins SDK\n\nЗавантаж **Neogram-13.2.2-full-arm64.apk** нижче 👇"
+          gh release create "$TAG" out/Neogram-13.2.2-full-arm64.apk \
+            --title "$TITLE" \
+            --notes "$(printf '%b' "$NOTES")" \
+            --latest
