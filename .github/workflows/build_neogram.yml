@@ -155,6 +155,7 @@ jobs:
           Download **`Neogram-13.2.2-full-arm64.apk`** from **Assets** below and install on Android 9+ (`arm64-v8a`). Installs side-by-side with official Telegram (`com.neogram.messenger`).
           EOF
           gh release create "$TAG" out/Neogram-13.2.2-full-arm64.apk \
+            --repo "${{ github.repository }}" \
             --title "$TITLE" \
             --notes-file release_notes.md \
             --latest
