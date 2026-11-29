@@ -62,10 +62,11 @@ object NeogramCrystalRenderer {
         val rimStrength = NeogramConfig.glassRimGlow.coerceIn(0.25f, 1.4f)
         val opMul = (NeogramConfig.glassOpacity / 0.28f).coerceIn(0.50f, 1.8f)
 
-        // 1. Airy light translucent crystal fill (ZERO black fill, ZERO plastic top glare bar!)
-        val cTop = ColorUtils.setAlphaComponent(baseTint, (0x28 * opMul * clampedAlpha).toInt().coerceIn(10, 76))
-        val cMid = ColorUtils.setAlphaComponent(Color.WHITE, (0x16 * opMul * clampedAlpha).toInt().coerceIn(6, 48))
-        val cBot = ColorUtils.setAlphaComponent(Color.WHITE, (0x1C * opMul * clampedAlpha).toInt().coerceIn(8, 58))
+        // 1. Sleek subtle crystal glass fill (clean on BOTH Pure Black and Custom Gradients/Photos!)
+        val isPureBlack = !NeogramConfig.isStudioBackdropEnabled()
+        val cTop = ColorUtils.setAlphaComponent(baseTint, ((if (isPureBlack) 0x18 else 0x24) * opMul * clampedAlpha).toInt().coerceIn(6, 62))
+        val cMid = ColorUtils.setAlphaComponent(Color.WHITE, ((if (isPureBlack) 0x0E else 0x14) * opMul * clampedAlpha).toInt().coerceIn(4, 42))
+        val cBot = ColorUtils.setAlphaComponent(Color.WHITE, ((if (isPureBlack) 0x12 else 0x18) * opMul * clampedAlpha).toInt().coerceIn(5, 50))
 
         fillPaint.shader = LinearGradient(
             rect.left, rect.top,
@@ -79,16 +80,16 @@ object NeogramCrystalRenderer {
         path.addRoundRect(rect, radii, Path.Direction.CW)
         canvas.drawPath(path, fillPaint)
 
-        // 2. Razor-thin 0.8dp hairline diagonal silver Fresnel edge (ZERO bulky/thick outline!)
+        // 2. Razor-thin 0.75dp hairline diagonal silver edge (ZERO bulky outline!)
         val lx = if (NeogramConfig.glassGyroLight) NeogramGyroLight.lightX else -0.55f
         val startX = rect.centerX() + lx * rect.width() * 0.45f
         val endX = rect.centerX() - lx * rect.width() * 0.45f
 
-        val rimBright = ColorUtils.setAlphaComponent(baseTint, (0x62 * clampedAlpha * rimStrength).toInt().coerceIn(0, 175))
-        val rimMid = ColorUtils.setAlphaComponent(Color.WHITE, (0x16 * clampedAlpha * rimStrength).toInt().coerceIn(0, 56))
-        val rimSoft = ColorUtils.setAlphaComponent(Color.WHITE, (0x3A * clampedAlpha * rimStrength).toInt().coerceIn(0, 110))
+        val rimBright = ColorUtils.setAlphaComponent(baseTint, ((if (isPureBlack) 0x48 else 0x5C) * clampedAlpha * rimStrength).toInt().coerceIn(0, 145))
+        val rimMid = ColorUtils.setAlphaComponent(Color.WHITE, (0x12 * clampedAlpha * rimStrength).toInt().coerceIn(0, 44))
+        val rimSoft = ColorUtils.setAlphaComponent(Color.WHITE, ((if (isPureBlack) 0x28 else 0x36) * clampedAlpha * rimStrength).toInt().coerceIn(0, 92))
 
-        val strokeW = dpf2(0.80f)
+        val strokeW = dpf2(0.75f)
         rimPaint.strokeWidth = strokeW
         rimPaint.shader = LinearGradient(
             startX, rect.top,
@@ -117,48 +118,143 @@ object NeogramCrystalRenderer {
     }
 
     /**
-     * Draw ONLY the sleek sliding active Liquid Glass crystal droplet pill inside FilterTabsView!
+     * Draw ONLY a sleek, soft, borderless translucent glass droplet inside FilterTabsView
+     * (matching the bottom floating dock's active tab — ZERO double white border!).
      */
     @JvmStatic
     fun drawFolderSelectorGlass(canvas: Canvas?, bounds: Rect?, alpha: Float): Boolean {
         if (canvas == null || bounds == null || !NeogramConfig.liquidGlassEverywhere) return false
         if (bounds.width() <= 4 || bounds.height() <= 4 || alpha <= 0.01f) return true
 
-        folderRect.set(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat())
+        // Clean inner breathing room so the active pill never collides with the outer Liquid Glass capsule
+        val insetY = dpf2(1.5f)
+        val insetX = dpf2(1.0f)
+        folderRect.set(
+            bounds.left + insetX,
+            bounds.top + insetY,
+            bounds.right - insetX,
+            bounds.bottom - insetY
+        )
+        if (folderRect.height() <= 4f || folderRect.width() <= 4f) return true
         val rad = folderRect.height() * 0.5f
-        val rimStrength = NeogramConfig.glassRimGlow.coerceIn(0.3f, 1.4f)
+
         val accent = NeogramGlassEngine.getPresetPrimaryAccent()
         val isMono = NeogramConfig.glassPreset == 0 || NeogramConfig.glassPreset == 1 || NeogramConfig.glassPreset == 5
-        val tint = if (isMono) Color.WHITE else ColorUtils.blendARGB(Color.WHITE, accent, 0.24f)
+        val tint = if (isMono) 0xFF6CB4FF.toInt() else accent
+        val topTint = ColorUtils.blendARGB(Color.WHITE, tint, 0.34f)
+        val botTint = ColorUtils.blendARGB(Color.WHITE, tint, 0.22f)
 
         fillPaint.shader = LinearGradient(
             folderRect.left, folderRect.top,
             folderRect.left, folderRect.bottom,
             intArrayOf(
-                ColorUtils.setAlphaComponent(tint, (0x38 * alpha).toInt().coerceIn(0, 82)),
-                ColorUtils.setAlphaComponent(Color.WHITE, (0x1A * alpha).toInt().coerceIn(0, 44))
+                ColorUtils.setAlphaComponent(topTint, (0x36 * alpha).toInt().coerceIn(0, 74)),
+                ColorUtils.setAlphaComponent(botTint, (0x20 * alpha).toInt().coerceIn(0, 48))
             ),
             null, Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(folderRect, rad, rad, fillPaint)
-
-        // Razor-thin 0.85dp hairline crystal edge (NO thick double ring!)
-        val sw = dpf2(0.85f)
-        rimPaint.strokeWidth = sw
-        rimPaint.shader = LinearGradient(
-            folderRect.left, folderRect.top,
-            folderRect.right, folderRect.bottom,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(tint, (0x88 * alpha * rimStrength).toInt().coerceIn(0, 195)),
-                ColorUtils.setAlphaComponent(Color.WHITE, (0x1E * alpha * rimStrength).toInt().coerceIn(0, 64)),
-                ColorUtils.setAlphaComponent(Color.WHITE, (0x4E * alpha * rimStrength).toInt().coerceIn(0, 125))
-            ),
-            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-        )
-        val hs = sw * 0.5f
-        insetRect.set(folderRect.left + hs, folderRect.top + hs, folderRect.right - hs, folderRect.bottom - hs)
-        canvas.drawRoundRect(insetRect, (rad - hs).coerceAtLeast(1f), (rad - hs).coerceAtLeast(1f), rimPaint)
         return true
+    }
+
+    /**
+     * Machined Liquid Glass circular pill for ActionBar icon buttons (Search, 3-dots, Sort, Lock).
+     * Automatically stays a crisp 38dp circle when collapsed and smoothly morphs into a pill when expanded.
+     */
+    @JvmStatic
+    fun createGlassCircleButtonDrawable(): Drawable = object : Drawable() {
+        private val pFill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        private val pRim = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dpf2(0.80f)
+        }
+        private val rf = RectF()
+        private var currentAlpha = 255
+
+        override fun draw(canvas: Canvas) {
+            if (!NeogramConfig.liquidGlassEverywhere) return
+            val b = bounds
+            if (b.width() <= 4 || b.height() <= 4 || currentAlpha <= 2) return
+
+            val a = currentAlpha / 255f
+            val cx = b.exactCenterX()
+            val cy = b.exactCenterY()
+            val maxCircleW = dpf2(62f)
+            val rad: Float
+            if (b.width() <= maxCircleW) {
+                val diameter = minOf(b.width().toFloat() - dpf2(8f), b.height().toFloat() - dpf2(8f))
+                    .coerceIn(dpf2(30f), dpf2(38f))
+                val r = diameter * 0.5f
+                rf.set(cx - r, cy - r, cx + r, cy + r)
+                rad = r
+            } else {
+                val h = (b.height().toFloat() - dpf2(12f)).coerceIn(dpf2(32f), dpf2(40f))
+                val hr = h * 0.5f
+                rf.set(b.left + dpf2(4f), cy - hr, b.right - dpf2(4f), cy + hr)
+                rad = hr
+            }
+
+            val accent = NeogramGlassEngine.getPresetPrimaryAccent()
+            val isMono = NeogramConfig.glassPreset == 0 || NeogramConfig.glassPreset == 1 || NeogramConfig.glassPreset == 5
+            val tint = if (isMono) Color.WHITE else ColorUtils.blendARGB(Color.WHITE, accent, 0.22f)
+            val rimStrength = NeogramConfig.glassRimGlow.coerceIn(0.30f, 1.4f)
+
+            pFill.shader = LinearGradient(
+                rf.left, rf.top, rf.left, rf.bottom,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(tint, (0x24 * a).toInt().coerceIn(0, 62)),
+                    ColorUtils.setAlphaComponent(Color.WHITE, (0x12 * a).toInt().coerceIn(0, 38)),
+                    ColorUtils.setAlphaComponent(Color.WHITE, (0x18 * a).toInt().coerceIn(0, 46))
+                ),
+                floatArrayOf(0f, 0.52f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(rf, rad, rad, pFill)
+
+            val lx = if (NeogramConfig.glassGyroLight) NeogramGyroLight.lightX else -0.55f
+            val sx = rf.centerX() + lx * rf.width() * 0.50f
+            val ex = rf.centerX() - lx * rf.width() * 0.50f
+            pRim.shader = LinearGradient(
+                sx, rf.top, ex, rf.bottom,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(tint, (0x6C * a * rimStrength).toInt().coerceIn(0, 165)),
+                    ColorUtils.setAlphaComponent(Color.WHITE, (0x16 * a * rimStrength).toInt().coerceIn(0, 46)),
+                    ColorUtils.setAlphaComponent(Color.WHITE, (0x42 * a * rimStrength).toInt().coerceIn(0, 112))
+                ),
+                floatArrayOf(0f, 0.50f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            val half = pRim.strokeWidth * 0.5f
+            rf.inset(half, half)
+            canvas.drawRoundRect(rf, (rad - half).coerceAtLeast(1f), (rad - half).coerceAtLeast(1f), pRim)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            currentAlpha = alpha.coerceIn(0, 255)
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            pFill.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    /**
+     * Wrap an ActionBarMenuItem (Search, 3-dots, Sort, Lock) with a Liquid Glass circle
+     * while preserving its native press ripple selector.
+     */
+    @JvmStatic
+    fun applyGlassCircleButton(view: View?) {
+        if (view == null || !NeogramConfig.liquidGlassEverywhere) return
+        val glass = createGlassCircleButtonDrawable()
+        val existing = view.background
+        if (existing != null && existing !is android.graphics.drawable.LayerDrawable) {
+            view.background = android.graphics.drawable.LayerDrawable(arrayOf(glass, existing))
+        } else {
+            view.background = glass
+        }
     }
 
     @JvmStatic

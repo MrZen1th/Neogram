@@ -1,26 +1,42 @@
 package com.neogram.messenger
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.net.Uri
+import org.telegram.messenger.ApplicationLoader
+import org.telegram.messenger.FileLog
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
- * Airy Luminous Pearl-Silver Studio Backdrop for Neogram v4!
- * Matches our approved Preview v5 light-slate pearl atmosphere across Chats, Contacts & Settings
- * (NEVER pitch black #000000!).
+ * Neogram v5 Luxury Backdrop & Custom Wallpaper Engine:
+ *  - Theme 0 (DEFAULT): Pure Clean AMOLED Black (System Theme — disabled backdrop!)
+ *  - Themes 1..5: 5 curated luxury deep Liquid-Glass gradients (Sapphire, Aurora, Amethyst, Obsidian Silk, Crimson Carbon)
+ *  - Theme 6: Custom Photo from Gallery — auto-detects phone screen resolution, shows recommended WxH,
+ *             and center-crops + scales smoothly to exact screen aspect ratio with zero distortion!
  */
 class NeogramBackdropDrawable : Drawable() {
 
     private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val cloud0Paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val cloud1Paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-    private val cloud2Paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x52000000 }
+    private val drawMatrix = Matrix()
 
     private var lastW = -1
     private var lastH = -1
@@ -32,64 +48,66 @@ class NeogramBackdropDrawable : Drawable() {
         lastTheme = theme
         val wf = w.toFloat().coerceAtLeast(1f)
         val hf = h.toFloat().coerceAtLeast(1f)
-        val mx = maxOf(wf, hf)
+        val mx = max(wf, hf)
 
         when (theme) {
-            1 -> { // Obsidian Graphite
+            1 -> { // Midnight Sapphire
                 basePaint.shader = LinearGradient(
-                    0f, 0f, 0f, hf,
-                    intArrayOf(0xFF171A20.toInt(), 0xFF0F1217.toInt()),
-                    null, Shader.TileMode.CLAMP
+                    0f, 0f, wf, hf,
+                    intArrayOf(0xFF0A1428.toInt(), 0xFF08101E.toInt(), 0xFF05080F.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
                 )
-                setClouds(wf, hf, mx, 0x2EEBF2FF, 0x249EAEC7, 0x1A73859E)
+                setClouds(wf, hf, mx, 0x4238BDF8, 0x306366F1)
             }
-            2 -> { // Bright Silver Mist
+            2 -> { // Aurora Emerald
                 basePaint.shader = LinearGradient(
-                    0f, 0f, 0f, hf,
-                    intArrayOf(0xFF383D47.toInt(), 0xFF242931.toInt()),
-                    null, Shader.TileMode.CLAMP
+                    0f, 0f, wf, hf,
+                    intArrayOf(0xFF071B1A.toInt(), 0xFF08141A.toInt(), 0xFF050A0E.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
                 )
-                setClouds(wf, hf, mx, 0x52FFFFFF, 0x3CE0E7F2, 0x28C2CCDC)
+                setClouds(wf, hf, mx, 0x4010B981, 0x2E0EA5E9)
             }
-            3 -> { // Crystal Aqua Clouds
+            3 -> { // Velvet Amethyst
                 basePaint.shader = LinearGradient(
-                    0f, 0f, 0f, hf,
-                    intArrayOf(0xFF172930.toInt(), 0xFF0F1C24.toInt()),
-                    null, Shader.TileMode.CLAMP
+                    0f, 0f, wf, hf,
+                    intArrayOf(0xFF170E28.toInt(), 0xFF100B1D.toInt(), 0xFF08060F.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
                 )
-                setClouds(wf, hf, mx, 0x3E33EBD6, 0x3059C7FA, 0x24E0F7FA)
+                setClouds(wf, hf, mx, 0x42A855F7, 0x2E6366F1)
             }
-            4 -> { // Nebula Pearl Clouds
+            4 -> { // Obsidian Silver Silk
                 basePaint.shader = LinearGradient(
-                    0f, 0f, 0f, hf,
-                    intArrayOf(0xFF242136.toInt(), 0xFF171726.toInt()),
-                    null, Shader.TileMode.CLAMP
+                    wf * 0.85f, 0f, wf * 0.15f, hf,
+                    intArrayOf(0xFF1E222A.toInt(), 0xFF13161C.toInt(), 0xFF0A0C10.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
                 )
-                setClouds(wf, hf, mx, 0x3EB885FA, 0x328FA8FA, 0x26E6EBF5)
+                setClouds(wf, hf, mx, 0x38E2E8F0, 0x2694A3B8)
             }
-            else -> { // 0 = Approved Airy Luminous Pearl-Silver Slate (NEVER pitch black!)
+            5 -> { // Crimson Carbon
                 basePaint.shader = LinearGradient(
-                    0f, 0f, 0f, hf,
-                    intArrayOf(0xFF2A2F37.toInt(), 0xFF1C2027.toInt()),
-                    null, Shader.TileMode.CLAMP
+                    0f, 0f, wf, hf,
+                    intArrayOf(0xFF220C14.toInt(), 0xFF15090F.toInt(), 0xFF0A0508.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
                 )
-                setClouds(wf, hf, mx, 0x42F2F7FF, 0x33D6E0F0, 0x26B3C2D9)
+                setClouds(wf, hf, mx, 0x3CF43F5E, 0x28A855F7)
+            }
+            else -> { // Fallback dark slate behind custom photo
+                basePaint.shader = null
+                basePaint.color = 0xFF050608.toInt()
+                cloud0Paint.shader = null
+                cloud1Paint.shader = null
             }
         }
     }
 
-    private fun setClouds(wf: Float, hf: Float, mx: Float, c0: Int, c1: Int, c2: Int) {
+    private fun setClouds(wf: Float, hf: Float, mx: Float, c0: Int, c1: Int) {
         cloud0Paint.shader = RadialGradient(
-            wf * 0.34f, hf * 0.16f, (mx * 0.78f).coerceAtLeast(1f),
+            wf * 0.78f, hf * 0.14f, (mx * 0.75f).coerceAtLeast(1f),
             intArrayOf(c0, c0 and 0x00FFFFFF), null, Shader.TileMode.CLAMP
         )
         cloud1Paint.shader = RadialGradient(
-            wf * 0.78f, hf * 0.80f, (mx * 0.72f).coerceAtLeast(1f),
+            wf * 0.22f, hf * 0.84f, (mx * 0.70f).coerceAtLeast(1f),
             intArrayOf(c1, c1 and 0x00FFFFFF), null, Shader.TileMode.CLAMP
-        )
-        cloud2Paint.shader = RadialGradient(
-            wf * 0.52f, hf * 0.48f, (mx * 0.62f).coerceAtLeast(1f),
-            intArrayOf(c2, c2 and 0x00FFFFFF), null, Shader.TileMode.CLAMP
         )
     }
 
@@ -104,10 +122,24 @@ class NeogramBackdropDrawable : Drawable() {
         }
         canvas.save()
         canvas.translate(b.left.toFloat(), b.top.toFloat())
+        if (theme == 6) {
+            val custom = getCustomWallpaperBitmap()
+            if (custom != null && !custom.isRecycled) {
+                val scale = max(w.toFloat() / custom.width, h.toFloat() / custom.height)
+                val dx = (w - custom.width * scale) * 0.5f
+                val dy = (h - custom.height * scale) * 0.5f
+                drawMatrix.reset()
+                drawMatrix.setScale(scale, scale)
+                drawMatrix.postTranslate(dx, dy)
+                canvas.drawBitmap(custom, drawMatrix, bmpPaint)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), scrimPaint)
+                canvas.restore()
+                return
+            }
+        }
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), basePaint)
-        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), cloud0Paint)
-        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), cloud1Paint)
-        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), cloud2Paint)
+        if (cloud0Paint.shader != null) canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), cloud0Paint)
+        if (cloud1Paint.shader != null) canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), cloud1Paint)
         canvas.restore()
     }
 
@@ -115,13 +147,108 @@ class NeogramBackdropDrawable : Drawable() {
         basePaint.alpha = alpha
         cloud0Paint.alpha = alpha
         cloud1Paint.alpha = alpha
-        cloud2Paint.alpha = alpha
+        bmpPaint.alpha = alpha
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
         basePaint.colorFilter = colorFilter
+        bmpPaint.colorFilter = colorFilter
     }
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.OPAQUE
+
+    companion object {
+        private const val CUSTOM_BG_FILE = "neogram_custom_backdrop.jpg"
+
+        @Volatile
+        private var cachedCustomBitmap: Bitmap? = null
+
+        @JvmStatic
+        fun getCustomFile(): File = File(ApplicationLoader.applicationContext.filesDir, CUSTOM_BG_FILE)
+
+        @JvmStatic
+        fun hasCustomWallpaper(): Boolean = getCustomFile().exists() && getCustomFile().length() > 100
+
+        @JvmStatic
+        fun getRecommendedResolutionLabel(context: Context?): String {
+            val ctx = context ?: ApplicationLoader.applicationContext
+            val dm = ctx.resources.displayMetrics
+            return "${dm.widthPixels} × ${dm.heightPixels} px"
+        }
+
+        @JvmStatic
+        fun getCustomWallpaperBitmap(): Bitmap? {
+            cachedCustomBitmap?.let { if (!it.isRecycled) return it }
+            val f = getCustomFile()
+            if (!f.exists()) return null
+            return try {
+                val bmp = BitmapFactory.decodeFile(f.absolutePath)
+                cachedCustomBitmap = bmp
+                bmp
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        /**
+         * Imports ANY user photo from gallery, auto-adjusts aspect ratio via Center-Crop
+         * to the phone's exact screen resolution (capped cleanly for low RAM on weak devices),
+         * and saves as fast cached wallpaper!
+         */
+        @JvmStatic
+        fun importCustomWallpaper(context: Context, uri: Uri): Boolean {
+            return try {
+                val dm = context.resources.displayMetrics
+                val targetW = dm.widthPixels.coerceIn(720, 1440)
+                val targetH = dm.heightPixels.coerceIn(1280, 3200)
+
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= targetW && bounds.outHeight / (sample * 2) >= targetH) {
+                    sample *= 2
+                }
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                val src = context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
+                } ?: return false
+
+                // Center-crop & scale cleanly to phone's exact aspect ratio (no stretching!)
+                val outBmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                val c = Canvas(outBmp)
+                val scale = max(targetW.toFloat() / src.width, targetH.toFloat() / src.height)
+                val m = Matrix()
+                m.setScale(scale, scale)
+                m.postTranslate(
+                    ((targetW - src.width * scale) * 0.5f).roundToInt().toFloat(),
+                    ((targetH - src.height * scale) * 0.5f).roundToInt().toFloat()
+                )
+                c.drawBitmap(src, m, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                if (src !== outBmp) src.recycle()
+
+                FileOutputStream(getCustomFile()).use { fos ->
+                    outBmp.compress(Bitmap.CompressFormat.JPEG, 92, fos)
+                }
+                cachedCustomBitmap = outBmp
+                NeogramConfig.backdropTheme = 6
+                true
+            } catch (t: Throwable) {
+                FileLog.e("NeogramBackdropDrawable.importCustomWallpaper", t)
+                false
+            }
+        }
+
+        @JvmStatic
+        fun clearCache() {
+            cachedCustomBitmap = null
+        }
+    }
 }

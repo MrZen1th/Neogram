@@ -1,4 +1,4 @@
-// Neogram v3 MusicFlowPrism Pure Crystal Glass Arrow Shader
+// Neogram v5 Machined Crystal Glass Arrow Shader (Zero cloudy gradient!)
 uniform shader img;
 
 uniform float2 center;
@@ -96,14 +96,14 @@ half4 main(in float2 fragCoord) {
   float2 maxUV = center + size - 0.5 + max(tip, 0.0);
   float2 baseUV = clamp(uv + refract_vec.xy * refract_length * refract_intensity, minUV, maxUV);
 
-  half edgeNorm = clamp(-sd / max(safeThickness * 1.25, 2.0), 0.0, 1.0);
-  half meniscus = pow(1.0 - edgeNorm, 2.8);
-  half rimSpec = pow(1.0 - edgeNorm, 5.2);
+  half edgeNorm = clamp(-sd / max(min(safeThickness, 16.0), 2.0), 0.0, 1.0);
+  half meniscus = pow(1.0 - edgeNorm, 4.2);
+  half rimSpec = pow(1.0 - edgeNorm, 13.5);
 
   half4 sampled;
-  if (neo_chromatic > 0.01 && meniscus > 0.02) {
+  if (neo_chromatic > 0.01 && meniscus > 0.03) {
     float2 dispDir = float2(normalize(grad2 + half2(0.0001, 0.0001)));
-    float2 disp = dispDir * float(meniscus) * neo_chromatic * 2.15;
+    float2 disp = dispDir * float(meniscus) * neo_chromatic * 1.45;
     half4 cR = img.eval(clamp(baseUV + disp, minUV, maxUV));
     half4 cG = img.eval(baseUV);
     half4 cB = img.eval(clamp(baseUV - disp, minUV, maxUV));
@@ -112,15 +112,14 @@ half4 main(in float2 fragCoord) {
     sampled = img.eval(baseUV);
   }
 
-  sampled.rgb = clamp(sampled.rgb * 1.12 + half3(0.045, 0.050, 0.060) * sampled.a, 0.0, 1.0);
   half4 glass = srcOver(half4(foreground_color_premultiplied), sampled);
 
-  if (neo_rim > 0.01 || neo_caustic > 0.01) {
+  if (neo_rim > 0.01) {
     half2 norm2 = normalize(grad2 + half2(0.0001, 0.0001));
     half2 lDir = normalize(half2(neo_light) + half2(0.0001, 0.0001));
     half light1 = clamp(dot(norm2, lDir), 0.0, 1.0);
-    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.34 + 0.54 * light1));
-    half3 tintGlow = half3(neo_tint) * (meniscus * neo_rim * 0.07);
+    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.22 + 0.44 * light1));
+    half3 tintGlow = half3(neo_tint) * (rimSpec * neo_rim * 0.10);
     glass.rgb = clamp(glass.rgb + (whiteRim + tintGlow) * glass.a, 0.0, 1.0);
   }
 

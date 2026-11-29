@@ -115,14 +115,17 @@ object NeogramGlassEngine {
             uploadSpeedBoost = true
             showIdAndDc = 1
             customSavePath = "Neogram"
-            // Sync Neogram v4 Airy Light Liquid Glass + 120Hz Liquid Text defaults on upgrade
+            // Sync Neogram v5 defaults: Pure Black default (0), Machined Crystal Glass (zero plastic gradient!),
+            // Cinematic Transition Motion Blur, Pixel-exact 120Hz Liquid Text & Auto Performance Optimization
             NeogramConfig.backdropTheme = 0
-            NeogramConfig.glassOpacity = 0.28f
-            NeogramConfig.glassRefraction = 1.00f
-            NeogramConfig.glassChromatic = 0.65f
-            NeogramConfig.glassRimGlow = 0.92f
-            NeogramConfig.glassBubbleAlpha = 0.56f
+            NeogramConfig.glassOpacity = 0.34f
+            NeogramConfig.glassRefraction = 0.92f
+            NeogramConfig.glassChromatic = 0.55f
+            NeogramConfig.glassRimGlow = 0.85f
+            NeogramConfig.glassBubbleAlpha = 0.62f
             NeogramConfig.liquidTextAnim = true
+            NeogramConfig.transitionMotionBlur = true
+            NeogramConfig.performanceMode = NeogramPerformanceEngine.MODE_AUTO
             NeogramConfig.initializedDefaults = true
         } catch (t: Throwable) {
             FileLog.e("NeogramGlassEngine.applyFirstBootDefaults", t)
@@ -171,7 +174,7 @@ object NeogramGlassEngine {
         try {
             val enabled = NeogramConfig.liquidGlassEverywhere
             val rgb = getPresetTintRGB()
-            shader.setFloatUniform("neo_chromatic", if (enabled) NeogramConfig.glassChromatic else 0f)
+            shader.setFloatUniform("neo_chromatic", if (enabled) NeogramPerformanceEngine.getEffectiveChromatic() else 0f)
             shader.setFloatUniform("neo_rim", if (enabled) NeogramConfig.glassRimGlow else 0f)
             shader.setFloatUniform("neo_caustic", if (enabled) NeogramConfig.glassCaustic else 0f)
             shader.setFloatUniform(

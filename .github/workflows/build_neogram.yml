@@ -136,10 +136,25 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v13.2.2-b${{ github.run_number }}"
-          TITLE="Neogram 13.2.2 (Build #${{ github.run_number }})"
-          NOTES="### ✨ Neogram 13.2.2 — Full Liquid Glass Edition\n\n- Airy Light Liquid Glass + Compact Floating Bottom Dock\n- 120Hz Spring Animations + Native 120Hz Liquid Typing, Deletion & Mercury Cursor\n- Ghost Mode, Anti-Delete Vault, Neogram Studio + Python Plugins SDK\n\nЗавантаж **Neogram-13.2.2-full-arm64.apk** нижче 👇"
+          TAG="v13.2.2-v5-b${{ github.run_number }}"
+          TITLE="Neogram v5 (Core 13.2.2 · Build #${{ github.run_number }})"
+          cat << 'EOF' > release_notes.md
+          ## Neogram v5 — Core 13.2.2 (Full ARM64)
+
+          **Highlights in v5**
+          - **Default Pure AMOLED Black & Custom Backdrops** — Clean pure black background out of the box, 5 curated dark luxury gradients, plus custom gallery wallpaper import with automatic screen-resolution check and full-screen coverage behind Stories.
+          - **Machined Liquid Glass Shaders** — Tightened AGSL rim lighting (`pow(13.5)`) removing haze and plastic gradients from profile actions, top navigation buttons (Search, menu, folders), and the persistent Liquid Glass search bar.
+          - **Redesigned Top Folder Bar** — Sleek borderless translucent active pill matched to the floating bottom dock.
+          - **Bottom Dock Swipe Anywhere** — Swipe between tabs starting from any tab on the floating dock, not only the active one.
+          - **Pixel-Exact 120Hz Liquid Text & Cursor** — Fixed multiline cursor vertical alignment using native bounds; added GPU motion blur during chat transitions.
+          - **Adaptive Performance Engine** — Automatic hardware tier detection (`Auto / Max 120Hz / Eco`) so Neogram stays smooth on both 120Hz flagships and budget Android devices.
+          - **Streamlined Neogram Studio** — Simplified one-screen control center with sensible defaults enabled automatically, plus full Python `.plugin` SDK support.
+          - **Full-Bleed Adaptive App Icon** — Redesigned edge-to-edge Liquid Glass launcher icon with clean adaptive framing.
+
+          ### Installation
+          Download **`Neogram-13.2.2-full-arm64.apk`** from **Assets** below and install on Android 9+ (`arm64-v8a`). Installs side-by-side with official Telegram (`com.neogram.messenger`).
+          EOF
           gh release create "$TAG" out/Neogram-13.2.2-full-arm64.apk \
             --title "$TITLE" \
-            --notes "$(printf '%b' "$NOTES")" \
+            --notes-file release_notes.md \
             --latest

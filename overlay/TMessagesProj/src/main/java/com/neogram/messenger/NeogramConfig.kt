@@ -45,12 +45,13 @@ object NeogramConfig {
 
     @JvmField
     val BACKDROP_THEME_NAMES = arrayOf(
-        "MusicFlow Pearl Clouds (Перламутровий)",
-        "Obsidian Carbon (Глибокий темний)",
-        "Arctic Slate (Сріблястий титан)",
-        "Crystal Aqua Clouds (Аква-хмари)",
-        "Nebula Pearl Clouds (Фіолетові хмари)",
-        "Системний фон (Вимкнено)"
+        "Чистий чорний (За замовчуванням)",
+        "Midnight Sapphire (Сапфіровий)",
+        "Aurora Emerald (Смарагдове сяйво)",
+        "Velvet Amethyst (Глибокий аметист)",
+        "Obsidian Silver (Срібний обсидіан)",
+        "Crimson Carbon (Рубіновий карбон)",
+        "Своє фото з галереї"
     )
 
     @JvmField
@@ -79,11 +80,11 @@ object NeogramConfig {
         "Власний текст"
     )
 
-    // --- First boot defaults (v4 = Airy Light Pearl Glass + Grouped Cards + Compact Floating Dock + 120Hz Liquid Text) ---
+    // --- First boot defaults (v5 = Pure Black Default + Machined Crystal Glass + Motion Blur + Weak-Device Optimization) ---
     @JvmStatic
     var initializedDefaults: Boolean
-        get() = getPrefs().getBoolean("initialized_defaults_v4", false)
-        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v4", v).apply()
+        get() = getPrefs().getBoolean("initialized_defaults_v5", false)
+        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v5", v).apply()
 
     // =========================================================================
     // 1. LIQUID GLASS ENGINE (Повсюди прозоре скло)
@@ -99,7 +100,7 @@ object NeogramConfig {
         set(v) = getPrefs().edit().putInt("backdrop_theme", v.coerceIn(0, BACKDROP_THEME_NAMES.lastIndex)).apply()
 
     @JvmStatic
-    fun isStudioBackdropEnabled(): Boolean = backdropTheme in 0..4
+    fun isStudioBackdropEnabled(): Boolean = backdropTheme in 1..6
 
     @JvmStatic
     var crystalGlassPills: Boolean
@@ -337,6 +338,18 @@ object NeogramConfig {
     var liquidTextAnim: Boolean
         get() = getPrefs().getBoolean("liquid_text_anim", true)
         set(v) = getPrefs().edit().putBoolean("liquid_text_anim", v).apply()
+
+    /** Cinematic GPU Motion Blur on chat enter/exit transitions (Android 12+) */
+    @JvmStatic
+    var transitionMotionBlur: Boolean
+        get() = getPrefs().getBoolean("transition_motion_blur", true)
+        set(v) = getPrefs().edit().putBoolean("transition_motion_blur", v).apply()
+
+    /** Performance mode: 0=Auto, 1=Max 120Hz, 2=Eco (weak devices) */
+    @JvmStatic
+    var performanceMode: Int
+        get() = getPrefs().getInt("performance_mode", 0)
+        set(v) = getPrefs().edit().putInt("performance_mode", v.coerceIn(0, 2)).apply()
 
     // =========================================================================
     // 5. CHAT & POWER CUSTOMIZATIONS

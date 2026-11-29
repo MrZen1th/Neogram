@@ -692,21 +692,21 @@ def main():
         label="ExteraConfig bottomNavigationBarMode default FLOATING",
     )
 
-    # 23. FilterTabsView.java — Sliding MusicFlow Liquid Glass Capsule & Magnifying Droplet for Folders (Усі · ЛС · Особисті · Plugins)!
+    # 23. FilterTabsView.java — Sleek borderless translucent folder droplet (matches bottom floating dock!)
     patch_once(
         "TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java",
         "            final int y = height / 2 - dp(14);\n"
         "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
         "            selectorDrawable.setAlpha(31);\n"
         "            selectorDrawable.draw(canvas);",
-        "            final int y = height / 2 - dp(15);\n"
-        "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(30));\n"
+        "            final int y = height / 2 - dp(13);\n"
+        "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(26));\n"
         "            if (!com.neogram.messenger.NeogramCrystalRenderer.drawFolderSelectorGlass(canvas, selectorDrawable.getBounds(), listView.getAlpha())) {\n"
         "                selectorDrawable.setAlpha(31);\n"
         "                selectorDrawable.draw(canvas);\n"
         "            }",
         required=True,
-        label="FilterTabsView sliding Liquid Glass droplet selector",
+        label="FilterTabsView sleek borderless Liquid Glass droplet selector",
     )
     patch_once(
         "TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java",
@@ -789,16 +789,129 @@ def main():
         "        drawable.draw(canvas);\n"
         "    }",
         "    protected void drawCursor(Canvas canvas, GradientDrawable drawable) {\n"
-        "        if (com.neogram.messenger.NeogramLiquidTextEngine.drawLiquidCursor(this, canvas)) {\n"
+        "        if (com.neogram.messenger.NeogramLiquidTextEngine.drawLiquidCursor(this, canvas, drawable)) {\n"
         "            return;\n"
         "        }\n"
         "        drawable.draw(canvas);\n"
         "    }",
         required=True,
-        label="EditTextBoldCursor 120Hz Spring Liquid Mercury Cursor",
+        label="EditTextBoldCursor 120Hz Pixel-Exact Spring Liquid Mercury Cursor",
     )
 
-    print("=== All Neogram v4 (Airy Light Pearl Glass + Grouped Cards + Compact Floating Dock + 120Hz Liquid Text) patches applied cleanly! ===")
+    # 26. MainTabsLayout.java — Allow smooth finger swipe from ANY tab on the floating bottom dock (not just the active tab!)
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java",
+        "                } else if (touchStartView instanceof GlassTabView glassTabView\n"
+        "                        && glassTabView.isTabSelected()\n"
+        "                        && ev.getEventTime() - touchStartTime < ViewConfiguration.getLongPressTimeout()) {\n"
+        "                    final float dx = ev.getX() - touchStartX;\n"
+        "                    final float dy = ev.getY() - touchStartY;\n"
+        "                    final float tabsSwipeDistance = Math.max(dp(24), AndroidUtilities.getPixelsInCM(0.3f, true));",
+        "                } else if (touchStartView instanceof GlassTabView\n"
+        "                        && ev.getEventTime() - touchStartTime < ViewConfiguration.getLongPressTimeout()) {\n"
+        "                    final float dx = ev.getX() - touchStartX;\n"
+        "                    final float dy = ev.getY() - touchStartY;\n"
+        "                    final float tabsSwipeDistance = dp(12);",
+        required=True,
+        label="MainTabsLayout swipe from ANY bottom tab smoothly",
+    )
+
+    # 27. DialogsActivity.java — Full-screen backdrop behind Stories & ActionBar when custom gradient/photo is chosen
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+        "        dialogStoriesCell.setActionBar(actionBar);",
+        "        dialogStoriesCell.setActionBar(actionBar);\n"
+        "        if (com.neogram.messenger.NeogramConfig.isStudioBackdropEnabled()) {\n"
+        "            dialogStoriesCell.setBackgroundColor(0);\n"
+        "            if (actionBar != null) actionBar.setBackgroundColor(0);\n"
+        "        }",
+        required=False,
+        label="DialogsActivity transparent Stories & ActionBar over custom backdrop",
+    )
+
+    # 28. DialogsActivity.java — Wrap top-right 3-dots, Search (лупа), and Passcode buttons in Liquid Glass circles!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+        "            optionsItem = menu.addItem(4, R.drawable.ic_ab_other);\n"
+        "            optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));",
+        "            optionsItem = menu.addItem(4, R.drawable.ic_ab_other);\n"
+        "            optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));\n"
+        "            com.neogram.messenger.NeogramCrystalRenderer.applyGlassCircleButton(optionsItem);",
+        required=True,
+        label="DialogsActivity Liquid Glass circle on 3-dots menu button",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+        "        searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);",
+        "        searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);\n"
+        "        com.neogram.messenger.NeogramCrystalRenderer.applyGlassCircleButton(searchItem);",
+        required=True,
+        label="DialogsActivity Liquid Glass circle on Search button",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+        "            passcodeItem = menu.addItem(1, R.drawable.outline_header_lock_24);\n"
+        "            passcodeItem.setContentDescription(getString(R.string.AccDescrPasscodeLock));",
+        "            passcodeItem = menu.addItem(1, R.drawable.outline_header_lock_24);\n"
+        "            passcodeItem.setContentDescription(getString(R.string.AccDescrPasscodeLock));\n"
+        "            com.neogram.messenger.NeogramCrystalRenderer.applyGlassCircleButton(passcodeItem);",
+        required=False,
+        label="DialogsActivity Liquid Glass circle on Passcode button",
+    )
+
+    # 29. FragmentSearchField.java — Keep main screen Search bar ('Пошук чатів' + лупа) ALWAYS in Liquid Glass!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java",
+        "    public void setBlurredBackgroundVisibility(float visibility) {\n"
+        "        final int alpha = (int) (255 * visibility);",
+        "    public void setBlurredBackgroundVisibility(float visibility) {\n"
+        "        final float neogramVis = com.neogram.messenger.NeogramConfig.getLiquidGlassEverywhere() ? 1f : visibility;\n"
+        "        final int alpha = (int) (255 * neogramVis);",
+        required=True,
+        label="FragmentSearchField persistent Liquid Glass search bar",
+    )
+
+    # 30. ContactsActivity.java — Wrap Search (лупа), Sort, and 3-dots buttons in Liquid Glass circles!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java",
+        "        searchItem = menu.addItem(search_button, R.drawable.outline_header_search);\n"
+        "        searchItem.setContentDescription(getString(R.string.SearchContacts));",
+        "        searchItem = menu.addItem(search_button, R.drawable.outline_header_search);\n"
+        "        searchItem.setContentDescription(getString(R.string.SearchContacts));\n"
+        "        com.neogram.messenger.NeogramCrystalRenderer.applyGlassCircleButton(searchItem);",
+        required=True,
+        label="ContactsActivity Liquid Glass circle on Search button",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java",
+        "            sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);\n"
+        "            sortItem.setContentDescription(getString(R.string.AccDescrContactSorting));\n\n"
+        "            otherItem = menu.addItem(-1, R.drawable.ic_ab_other);\n"
+        "            otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));",
+        "            sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);\n"
+        "            sortItem.setContentDescription(getString(R.string.AccDescrContactSorting));\n"
+        "            com.neogram.messenger.NeogramCrystalRenderer.applyGlassCircleButton(sortItem);\n\n"
+        "            otherItem = menu.addItem(-1, R.drawable.ic_ab_other);\n"
+        "            otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));\n"
+        "            com.neogram.messenger.NeogramCrystalRenderer.applyGlassCircleButton(otherItem);",
+        required=True,
+        label="ContactsActivity Liquid Glass circles on Sort & 3-dots buttons",
+    )
+
+    # 31. SettingsActivity.java — Wrap Search (лупа) & 3-dots buttons in Liquid Glass circles!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+        "        otherItem = menu.addItem(1, R.drawable.ic_ab_other);\n"
+        "        otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));",
+        "        otherItem = menu.addItem(1, R.drawable.ic_ab_other);\n"
+        "        otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));\n"
+        "        com.neogram.messenger.NeogramCrystalRenderer.applyGlassCircleButton(searchItem);\n"
+        "        com.neogram.messenger.NeogramCrystalRenderer.applyGlassCircleButton(otherItem);",
+        required=True,
+        label="SettingsActivity Liquid Glass circles on Search & 3-dots buttons",
+    )
+
+    print("=== All Neogram v5 (Pure Black Default + Machined Glass + Motion Blur + Swipe Anywhere + Custom Photo BG + Weak-Device Optimization) patches applied cleanly! ===")
 
 
 if __name__ == "__main__":

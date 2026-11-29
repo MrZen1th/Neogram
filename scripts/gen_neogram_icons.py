@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Generate Neogram Liquid Glass launcher icons (WEBP + adaptive foreground/background)
-across all Android mipmap densities using Pillow.
+Generate Neogram v5 Sleek Full-Bleed Liquid Glass App Icons (ZERO crooked inner borders!)
+Uses Android Adaptive Icon safe-zone proportions so OxygenOS / Pixel / OneUI squircles
+and circles crop cleanly with razor-sharp symmetry.
 """
 import math
 import os
@@ -10,69 +11,93 @@ from PIL import Image, ImageDraw, ImageFilter
 
 
 def render_neogram_icon(size: int, round_mask: bool = False) -> Image.Image:
-    # Supersample 2x for ultra-crisp anti-aliased edges
-    S = size * 2
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    # Supersample 4x for razor-sharp anti-aliased edges
+    S = max(256, size * 4)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 255))
     px = img.load()
 
-    # Minimalist Smoked Silver Crystal Studio background (zero mud/soap)
+    # Edge-to-edge deep obsidian-sapphire Liquid Glass field (zero clunky outer borders!)
     for y in range(S):
         ny = y / float(S)
         for x in range(S):
             nx = x / float(S)
-            base = int(14 + 34 * (1.0 - ny) + 22 * nx)
-            # Crisp upper-right brushed titanium sheen
-            dx = nx - 0.78
-            dy = ny - 0.18
+            # Smooth deep luxury obsidian -> midnight slate vertical gradient
+            r_b = 9.0 + (1.0 - ny) * 18.0 + nx * 6.0
+            g_b = 11.0 + (1.0 - ny) * 22.0 + nx * 10.0
+            b_b = 16.0 + (1.0 - ny) * 32.0 + nx * 16.0
+
+            # Soft luminous cyan-pearl ambient glow centered behind the crystal orb
+            dx = nx - 0.52
+            dy = ny - 0.44
             d = math.sqrt(dx * dx + dy * dy)
-            glow = max(0.0, 1.0 - d * 1.45) ** 2.3
-            r = min(255, int(base + glow * 88))
-            g = min(255, int(base + 2 + glow * 94))
-            b = min(255, int(base + 6 + glow * 104))
+            orb_glow = max(0.0, 1.0 - d * 1.65) ** 2.2
+
+            # Subtle upper-left silver studio highlight
+            dx2 = nx - 0.24
+            dy2 = ny - 0.20
+            d2 = math.sqrt(dx2 * dx2 + dy2 * dy2)
+            top_glow = max(0.0, 1.0 - d2 * 1.9) ** 2.6
+
+            r = min(255, int(r_b + orb_glow * 44 + top_glow * 48))
+            g = min(255, int(g_b + orb_glow * 108 + top_glow * 56))
+            b = min(255, int(b_b + orb_glow * 148 + top_glow * 70))
             px[x, y] = (r, g, b, 255)
 
-    # Crisp machined crystal inner squircle (thin 1px-feel rim, not soapy)
-    card = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    cd = ImageDraw.Draw(card)
-    pad = int(S * 0.12)
-    rad = int(S * 0.24)
-    cd.rounded_rectangle([pad, pad, S - pad, S - pad], radius=rad, fill=(255, 255, 255, 20))
-    cd.rounded_rectangle(
+    # Centered translucent circular Liquid Glass lens (stays 100% inside Adaptive safe zone!)
+    lens = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lens)
+    pad = int(S * 0.19)
+    ld.ellipse([pad, pad, S - pad, S - pad], fill=(255, 255, 255, 22))
+    # Subtle soft top crescent sheen inside the circle
+    sheen = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sheen)
+    sd.ellipse([pad + int(S * 0.04), pad + int(S * 0.02), S - pad - int(S * 0.04), int(S * 0.56)], fill=(255, 255, 255, 20))
+    sheen = sheen.filter(ImageFilter.GaussianBlur(radius=S * 0.035))
+    # Mask sheen strictly inside the circle
+    cmask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(cmask).ellipse([pad, pad, S - pad, S - pad], fill=255)
+    sheen.putalpha(Image.eval(sheen.split()[3], lambda a: a))
+    lens = Image.composite(Image.alpha_composite(lens, sheen), lens, cmask)
+    # Razor-thin 1.2% circular crystal edge
+    ImageDraw.Draw(lens).ellipse(
         [pad, pad, S - pad, S - pad],
-        radius=rad,
-        outline=(240, 246, 255, 195),
-        width=max(2, int(S * 0.012)),
+        outline=(232, 244, 255, 130),
+        width=max(2, int(S * 0.008)),
     )
-    img = Image.alpha_composite(img, card)
+    img = Image.alpha_composite(img, lens)
 
-    # Clean luminous white crystal paper-plane glyph
+    # Soft drop shadow under paper plane
+    shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    shd = ImageDraw.Draw(shadow)
+    shd.polygon(
+        [
+            (S * 0.69, S * 0.34),
+            (S * 0.28, S * 0.50),
+            (S * 0.45, S * 0.57),
+            (S * 0.48, S * 0.69),
+            (S * 0.59, S * 0.72),
+        ],
+        fill=(0, 8, 20, 120),
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=S * 0.028))
+    img = Image.alpha_composite(img, shadow)
+
+    # Perfectly centered, sculpted 3-facet crystal Telegram plane
     fg = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     fd = ImageDraw.Draw(fg)
-    fd.polygon(
-        [
-            (S * 0.77, S * 0.25),
-            (S * 0.21, S * 0.48),
-            (S * 0.44, S * 0.57),
-        ],
-        fill=(252, 254, 255, 255),
-    )
-    fd.polygon(
-        [
-            (S * 0.77, S * 0.25),
-            (S * 0.50, S * 0.61),
-            (S * 0.64, S * 0.76),
-        ],
-        fill=(226, 234, 244, 245),
-    )
-    fd.polygon(
-        [
-            (S * 0.77, S * 0.25),
-            (S * 0.44, S * 0.57),
-            (S * 0.47, S * 0.71),
-            (S * 0.50, S * 0.61),
-        ],
-        fill=(148, 163, 184, 225),
-    )
+    tip = (S * 0.68, S * 0.32)
+    left = (S * 0.28, S * 0.49)
+    mid_l = (S * 0.45, S * 0.56)
+    mid_b = (S * 0.48, S * 0.67)
+    mid_r = (S * 0.50, S * 0.59)
+    bot_r = (S * 0.60, S * 0.70)
+
+    # Main upper bright crystal wing
+    fd.polygon([tip, left, mid_l], fill=(252, 254, 255, 255))
+    # Lower luminous wing
+    fd.polygon([tip, mid_r, bot_r], fill=(224, 238, 252, 248))
+    # Inner metallic shadow fold
+    fd.polygon([tip, mid_l, mid_b, mid_r], fill=(138, 172, 208, 235))
     img = Image.alpha_composite(img, fg)
 
     if round_mask:
@@ -108,19 +133,18 @@ def main():
         for name in ("ic_launcher.webp", "ic_launcher_foreground.webp"):
             p = os.path.join(d, name)
             if os.path.exists(p) or name == "ic_launcher.webp":
-                icon_sq.save(p, "WEBP", quality=95)
+                icon_sq.save(p, "WEBP", quality=96)
         p_round = os.path.join(d, "ic_launcher_round.webp")
         if os.path.exists(p_round):
-            icon_rd.save(p_round, "WEBP", quality=95)
-        print(f"[ICON] Generated Neogram Liquid Glass icon for {folder} ({px}px)")
+            icon_rd.save(p_round, "WEBP", quality=96)
+        print(f"[ICON] Generated sleek Neogram v5 icon for {folder} ({px}px)")
 
-    # Update adaptive icon XML if present so our raster icon shows crisply
     anydpi = os.path.join(res_appicons, "mipmap-anydpi-v26")
     for fname in ("ic_launcher.xml", "ic_launcher_round.xml"):
         p = os.path.join(anydpi, fname)
         if os.path.exists(p):
             os.remove(p)
-            print(f"[ICON] Removed adaptive override {fname} to display full Liquid Glass mipmap")
+            print(f"[ICON] Removed adaptive override {fname}")
 
 
 if __name__ == "__main__":

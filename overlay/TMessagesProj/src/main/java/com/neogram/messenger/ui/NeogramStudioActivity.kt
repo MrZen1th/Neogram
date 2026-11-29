@@ -1,7 +1,8 @@
 package com.neogram.messenger.ui
 
-import android.content.ClipboardManager
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -13,22 +14,22 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import com.exteragram.messenger.enableAdBlock
 import com.exteragram.messenger.plugins.PluginsController
 import com.exteragram.messenger.plugins.ui.PluginsActivity
 import com.exteragram.messenger.preferences.BasePreferencesActivity
-import com.exteragram.messenger.preferences.GeneralPreferencesActivity
-import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity
-import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+import com.exteragram.messenger.preferences.MainPreferencesActivity
+import com.neogram.messenger.NeogramBackdropDrawable
 import com.neogram.messenger.NeogramConfig
 import com.neogram.messenger.NeogramGhostController
 import com.neogram.messenger.NeogramGlassEngine
 import com.neogram.messenger.NeogramHistoryDB
+import com.neogram.messenger.NeogramPerformanceEngine
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
 import org.telegram.messenger.BuildVars
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.AlertDialog
-import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.BulletinFactory
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.UItem
@@ -36,27 +37,38 @@ import org.telegram.ui.Components.UniversalAdapter
 import java.util.ArrayList
 
 /**
- * Neogram Studio — Central command hub for Liquid Glass, Ghost Mode,
- * Anti-Delete Vault, 120Hz Animations, and Full Customization.
+ * Neogram Studio v5 — Clean, Minimalist, Effortless Control Center.
+ * Streamlined so anyone can tailor Liquid Glass, Custom Wallpapers, 120Hz Motion Blur,
+ * Performance Tier, Ghost Mode & Anti-Delete in seconds — without 50 confusing toggles!
  */
 class NeogramStudioActivity : BasePreferencesActivity() {
 
+    companion object {
+        private const val REQ_PICK_CUSTOM_BG = 9412
+    }
+
     enum class StudioItem {
         HERO_BANNER,
-        QUICK_GHOST,
-        QUICK_LIQUID_GLASS,
-        QUICK_ANTIDELETE,
-        CAT_GLASS,
-        CAT_GHOST,
-        CAT_VAULT,
-        CAT_ANIMATIONS,
-        CAT_CHATS,
-        EXTERA_APPEARANCE,
-        EXTERA_GENERAL,
-        EXTERA_CHATS,
+        // 1. Дизайн та Фон
+        GLASS_PRESET,
+        BACKDROP_THEME,
+        CUSTOM_PHOTO_BG,
+        TRANSITION_BLUR,
+        ADVANCED_GLASS,
+        // 2. Плавність 120Hz та Оптимізація
+        ANIM_PRESET,
+        LIQUID_TEXT,
+        PERF_MODE,
+        // 3. Приватність та Супер-Функції
+        GHOST_MODE,
+        GHOST_DETAILS,
+        ANTI_DELETE,
+        VAULT_VIEW,
+        CONFIRM_CALL,
+        AD_BLOCK,
+        // 4. Плагіни та Система
         EXTERA_PLUGINS,
-        BACKUP_EXPORT,
-        BACKUP_IMPORT,
+        EXTERA_ALL,
         RESET_DEFAULTS;
 
         val id: Int = ordinal + 1
@@ -73,111 +85,200 @@ class NeogramStudioActivity : BasePreferencesActivity() {
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         heroBanner.refresh()
-        items.add(UItem.asCustomShadow(heroBanner, 186).setId(StudioItem.HERO_BANNER.id))
+        items.add(UItem.asCustomShadow(heroBanner, 176).setId(StudioItem.HERO_BANNER.id))
 
-        items.add(UItem.asHeader("Швидке керування"))
+        val presetName = NeogramConfig.GLASS_PRESET_NAMES[NeogramConfig.glassPreset].substringBefore(" (")
+        val bgName = NeogramConfig.BACKDROP_THEME_NAMES[NeogramConfig.backdropTheme].substringBefore(" (")
+        val recRes = NeogramBackdropDrawable.getRecommendedResolutionLabel(context)
+        val hasCustom = NeogramBackdropDrawable.hasCustomWallpaper()
+
+        // 1. ДИЗАЙН ТА LIQUID GLASS
+        items.add(UItem.asHeader("Дизайн та Liquid Glass"))
+        items.add(
+            uButton(
+                StudioItem.GLASS_PRESET,
+                "Стиль Liquid Glass",
+                icon = R.drawable.msg_theme,
+                value = if (NeogramConfig.liquidGlassEverywhere) presetName else "Вимк.",
+                subtext = "Відтінок скла та оптичного заломлення",
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
+                StudioItem.BACKDROP_THEME,
+                "Фон додатка",
+                icon = R.drawable.msg_gallery,
+                value = bgName,
+                subtext = "За замовчуванням — чистий чорний AMOLED. Або обери преміум-градієнт",
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
+                StudioItem.CUSTOM_PHOTO_BG,
+                "Обрати своє фото на фон",
+                icon = R.drawable.msg_gallery,
+                value = if (hasCustom && NeogramConfig.backdropTheme == 6) "Активне" else "Галерея",
+                subtext = "Рекомендовано для вашого екрана: $recRes (інший формат підлаштується автоматично)",
+                searchable = false
+            )
+        )
         items.add(
             uCheck(
-                StudioItem.QUICK_GHOST,
+                StudioItem.TRANSITION_BLUR,
+                "Розмиття при переходах (Motion Blur)",
+                NeogramConfig.transitionMotionBlur,
+                subtext = "М'яке кінематографічне розмиття фону при вході й виході з чатів",
+                icon = R.drawable.msg_media,
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
+                StudioItem.ADVANCED_GLASS,
+                "Тонке налаштування скла",
+                icon = R.drawable.msg_settings,
+                value = "${(NeogramConfig.glassOpacity * 100).toInt()}%",
+                subtext = "Прозорість, заломлення, обводка та скляні бульбашки",
+                searchable = false
+            )
+        )
+        items.add(UItem.asShadow())
+
+        // 2. ПЛАВНІСТЬ 120HZ ТА ОПТИМІЗАЦІЯ
+        val animName = NeogramConfig.ANIM_PRESET_NAMES[NeogramConfig.animPreset].substringBefore(" (")
+        val perfName = NeogramPerformanceEngine.PERF_MODE_NAMES[NeogramConfig.performanceMode].substringBefore(" (")
+        items.add(UItem.asHeader("Плавність 120Hz та Оптимізація"))
+        items.add(
+            uButton(
+                StudioItem.ANIM_PRESET,
+                "Профіль анімацій",
+                icon = R.drawable.msg_speed,
+                value = animName,
+                subtext = "Пружинна фізика свайпів, відкриття чатів і 120Hz",
+                searchable = false
+            )
+        )
+        items.add(
+            uCheck(
+                StudioItem.LIQUID_TEXT,
+                "120Hz Анімація тексту та рідкий курсор",
+                NeogramConfig.liquidTextAnim,
+                subtext = "Плавна поява літер, кристалічний розпад при видаленні й ртутний курсор",
+                icon = R.drawable.msg_edit,
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
+                StudioItem.PERF_MODE,
+                "Оптимізація під пристрій",
+                icon = R.drawable.msg_speed,
+                value = perfName,
+                subtext = NeogramPerformanceEngine.getDeviceTierSummary(),
+                searchable = false
+            )
+        )
+        items.add(UItem.asShadow("У режимі «Авто» Neogram сам підлаштовує ефекти, щоб працювати плавно навіть на слабких телефонах."))
+
+        // 3. ПРИВАТНІСТЬ ТА СУПЕР-ФУНКЦІЇ
+        val stats = NeogramHistoryDB.getStats()
+        items.add(UItem.asHeader("Приватність та Супер-Функції"))
+        items.add(
+            uCheck(
+                StudioItem.GHOST_MODE,
                 "Режим Привида (Ghost Mode)",
                 NeogramConfig.ghostModeEnabled,
-                subtext = if (NeogramConfig.ghostModeEnabled) "Активний — ти повністю невидимий" else "Читання, сторіс, набір тексту та онлайн приховані",
+                subtext = if (NeogramConfig.ghostModeEnabled) "Увімкнено — ти повністю невидимий" else "Не читати чати, анонімні сторіс, прихований онлайн і набір",
                 icon = R.drawable.msg_secret,
                 searchable = false
             )
         )
         items.add(
-            uCheck(
-                StudioItem.QUICK_LIQUID_GLASS,
-                "Liquid Glass повсюди",
-                NeogramConfig.liquidGlassEverywhere,
-                subtext = "AGSL оптичне заломлення, RGB-дисперсія та прозоре скло",
-                icon = R.drawable.msg_theme,
+            uButton(
+                StudioItem.GHOST_DETAILS,
+                "Параметри Привида",
+                icon = R.drawable.msg_secret,
+                value = if (NeogramConfig.ghostModeEnabled) "ON" else "OFF",
+                subtext = "Детальний вибір, що саме приховувати",
                 searchable = false
             )
         )
         items.add(
             uCheck(
-                StudioItem.QUICK_ANTIDELETE,
-                "Антивидалення повідомлень",
+                StudioItem.ANTI_DELETE,
+                "Антивидалення та Історія редагувань",
                 NeogramConfig.antiDeleteEnabled,
-                subtext = "Зберігає всі видалені соо та історію редагувань",
+                subtext = "Зберігає видалені соо, редагування та дозволяє скріншоти/пересилку",
                 icon = R.drawable.msg_delete,
                 searchable = false
             )
         )
-        items.add(UItem.asShadow("Усі перемикачі застосовуються миттєво. На OnePlus 12 працює нативний 120Hz AGSL рендер."))
-
-        val stats = NeogramHistoryDB.getStats()
-        val presetName = NeogramConfig.GLASS_PRESET_NAMES[NeogramConfig.glassPreset].substringBefore(" (")
-
-        items.add(UItem.asHeader("Студія Neogram"))
         items.add(
             uButton(
-                StudioItem.CAT_GLASS,
-                "Liquid Glass & Скло",
-                icon = R.drawable.msg_theme,
-                value = presetName,
-                subtext = "Прозорість, заломлення, хроматика, гіро-відблиск, скляні бульбашки",
-                searchable = false
-            )
-        )
-        items.add(
-            uButton(
-                StudioItem.CAT_GHOST,
-                "Режим Привида (Детально)",
-                icon = R.drawable.msg_secret,
-                value = if (NeogramConfig.ghostModeEnabled) "ON" else "OFF",
-                subtext = "Не читати чати, анонімні сторіс, прихований онлайн і набір",
-                searchable = false
-            )
-        )
-        items.add(
-            uButton(
-                StudioItem.CAT_VAULT,
-                "Сховище видалених та Антивидалення",
+                StudioItem.VAULT_VIEW,
+                "Сховище видалених повідомлень",
                 icon = R.drawable.msg_archive,
                 value = "${stats.first} соо · ${stats.second} ред.",
-                subtext = "Перегляд збережених видалених соо, скріншоти, одноразові медіа",
+                subtext = "Перегляд збережених повідомлень і стиль мітки",
                 searchable = false
             )
         )
         items.add(
-            uButton(
-                StudioItem.CAT_ANIMATIONS,
-                "Анімації 120Hz та Вібро",
-                icon = R.drawable.msg_speed,
-                value = if (NeogramConfig.force120Hz) "120 Hz" else "Auto",
-                subtext = "Spring-фізика, OnePlus 12 LTPO 120Hz, пружні переходи",
+            uCheck(
+                StudioItem.CONFIRM_CALL,
+                "Захист від випадкових дзвінків",
+                NeogramConfig.confirmBeforeCall,
+                subtext = "Питає підтвердження перед початком дзвінка",
+                icon = R.drawable.msg_calls,
                 searchable = false
             )
         )
         items.add(
-            uButton(
-                StudioItem.CAT_CHATS,
-                "Супер-кастомізація та Чати",
-                icon = R.drawable.msg_discussion,
-                value = "Neogram+",
-                subtext = "Заголовок, секунди, швидкість завантаження, AdBlock, HD медіа",
+            uCheck(
+                StudioItem.AD_BLOCK,
+                "Приховати рекламу в каналах",
+                enableAdBlock,
+                subtext = "Автоматично прибирає спонсорські повідомлення",
+                icon = R.drawable.msg_block,
                 searchable = false
             )
         )
-        items.add(UItem.asShadow())
+        items.add(UItem.asShadow("HD-медіа, прискорення завантажень, обхід заборони скріншотів і 120Hz вже увімкнені автоматично."))
 
-        items.add(UItem.asHeader("База exteraGram 13.2.2"))
-        items.add(uButton(StudioItem.EXTERA_APPEARANCE, "Зовнішній вигляд та Іконки", icon = R.drawable.msg_gallery, searchable = false))
-        items.add(uButton(StudioItem.EXTERA_GENERAL, "Загальні налаштування", icon = R.drawable.msg_settings, searchable = false))
-        items.add(uButton(StudioItem.EXTERA_CHATS, "Розширені чати", icon = R.drawable.msg_msgbubble3, searchable = false))
+        // 4. ПЛАГІНИ ТА РОЗШИРЕНЕ
+        items.add(UItem.asHeader("Плагіни та Система"))
         if (PluginsController.isPluginEngineSupported()) {
-            items.add(uButton(StudioItem.EXTERA_PLUGINS, "Python Плагіни", icon = R.drawable.msg_plugins, searchable = false))
+            items.add(
+                uButton(
+                    StudioItem.EXTERA_PLUGINS,
+                    "Python Плагіни (.plugin)",
+                    icon = R.drawable.msg_plugins,
+                    subtext = "Встановлення та керування зовнішніми плагінами",
+                    searchable = false
+                )
+            )
         }
-        items.add(UItem.asShadow())
-
-        items.add(UItem.asHeader("Профіль та Бекап"))
-        items.add(uButton(StudioItem.BACKUP_EXPORT, "Скопіювати конфіг Neogram (JSON)", icon = R.drawable.msg_copy, searchable = false))
-        items.add(uButton(StudioItem.BACKUP_IMPORT, "Імпортувати конфіг з буфера", icon = R.drawable.msg_download, searchable = false))
-        items.add(uButton(StudioItem.RESET_DEFAULTS, "Скинути до ідеальних Neogram", icon = R.drawable.msg_reset, red = true, searchable = false))
-        items.add(UItem.asShadow("Neogram v${BuildVars.BUILD_VERSION_STRING} (exteraGram 13.2.2 Core) · Побудовано спеціально для OnePlus 12"))
+        items.add(
+            uButton(
+                StudioItem.EXTERA_ALL,
+                "Усі налаштування ядра exteraGram",
+                icon = R.drawable.msg_settings,
+                subtext = "Іконки, загальні, чати, бекап",
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
+                StudioItem.RESET_DEFAULTS,
+                "Скинути до стандартних Neogram",
+                icon = R.drawable.msg_reset,
+                red = true,
+                searchable = false
+            )
+        )
+        items.add(UItem.asShadow("Neogram v${BuildVars.BUILD_VERSION_STRING} · Open Source Liquid Glass Telegram"))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -185,14 +286,46 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         NeogramGlassEngine.hapticTap(view)
         when (StudioItem.entries[item.id - 1]) {
             StudioItem.HERO_BANNER -> {
-                val stats = NeogramHistoryDB.getStats()
                 BulletinFactory.of(this).createSimpleBulletin(
                     R.raw.info,
-                    "Neogram v${BuildVars.BUILD_VERSION_STRING}",
-                    "Liquid Glass AGSL · 120Hz · Збережено ${stats.first} видалених соо"
+                    "Neogram ${BuildVars.BUILD_VERSION_STRING}",
+                    NeogramPerformanceEngine.getDeviceTierSummary()
                 ).show()
             }
-            StudioItem.QUICK_GHOST -> {
+            StudioItem.GLASS_PRESET -> {
+                showListDialog(item, NeogramConfig.GLASS_PRESET_NAMES, "Стиль Liquid Glass", NeogramConfig.glassPreset) { idx ->
+                    NeogramConfig.liquidGlassEverywhere = true
+                    NeogramConfig.glassPreset = idx
+                    heroBanner.refresh()
+                    parentLayout?.rebuildFragments(0)
+                }
+            }
+            StudioItem.BACKDROP_THEME -> {
+                showListDialog(item, NeogramConfig.BACKDROP_THEME_NAMES, "Фон додатка", NeogramConfig.backdropTheme) { idx ->
+                    if (idx == 6 && !NeogramBackdropDrawable.hasCustomWallpaper()) {
+                        launchCustomPhotoPicker()
+                    } else {
+                        NeogramConfig.backdropTheme = idx
+                        parentLayout?.rebuildFragments(0)
+                    }
+                }
+            }
+            StudioItem.CUSTOM_PHOTO_BG -> launchCustomPhotoPicker()
+            StudioItem.TRANSITION_BLUR -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.transitionMotionBlur = it }
+            StudioItem.ADVANCED_GLASS -> presentFragment(NeogramGlassActivity())
+            StudioItem.ANIM_PRESET -> {
+                showListDialog(item, NeogramConfig.ANIM_PRESET_NAMES, "Профіль плавності 120Hz", NeogramConfig.animPreset) { idx ->
+                    NeogramConfig.animPreset = idx
+                }
+            }
+            StudioItem.LIQUID_TEXT -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.liquidTextAnim = it }
+            StudioItem.PERF_MODE -> {
+                showListDialog(item, NeogramPerformanceEngine.PERF_MODE_NAMES, "Оптимізація продуктивності", NeogramConfig.performanceMode) { idx ->
+                    NeogramConfig.performanceMode = idx
+                    parentLayout?.rebuildFragments(0)
+                }
+            }
+            StudioItem.GHOST_MODE -> {
                 val enabled = NeogramGhostController.toggleGhostMode(currentAccount)
                 item.setChecked(enabled)
                 heroBanner.refresh()
@@ -200,53 +333,36 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 BulletinFactory.of(this).createSimpleBulletin(
                     R.raw.info,
                     if (enabled) "Режим Привида увімкнено" else "Режим Привида вимкнено",
-                    if (enabled) "Ти повністю невидимий в чатах і сторіс" else "Звичайний режим активності"
+                    if (enabled) "Ти повністю невидимий у чатах та сторіс" else "Звичайний режим активності"
                 ).show()
             }
-            StudioItem.QUICK_LIQUID_GLASS -> {
-                toggleBooleanSettingAndRefresh(item) { NeogramConfig.liquidGlassEverywhere = it }
-                heroBanner.refresh()
-                parentLayout?.rebuildFragments(0)
-            }
-            StudioItem.QUICK_ANTIDELETE -> {
-                toggleBooleanSettingAndRefresh(item) { NeogramConfig.antiDeleteEnabled = it }
-            }
-            StudioItem.CAT_GLASS -> presentFragment(NeogramGlassActivity())
-            StudioItem.CAT_GHOST -> presentFragment(NeogramGhostActivity())
-            StudioItem.CAT_VAULT -> presentFragment(NeogramVaultActivity())
-            StudioItem.CAT_ANIMATIONS -> presentFragment(NeogramAnimationsActivity())
-            StudioItem.CAT_CHATS -> presentFragment(NeogramChatsActivity())
-            StudioItem.EXTERA_APPEARANCE -> presentFragment(AppearancePreferencesActivity())
-            StudioItem.EXTERA_GENERAL -> presentFragment(GeneralPreferencesActivity())
-            StudioItem.EXTERA_CHATS -> presentFragment(ChatsPreferencesActivity())
-            StudioItem.EXTERA_PLUGINS -> presentFragment(PluginsActivity())
-            StudioItem.BACKUP_EXPORT -> {
-                val json = NeogramConfig.exportJson()
-                AndroidUtilities.addToClipboard(json)
-                BulletinFactory.of(this).createCopyBulletin("Конфіг Neogram скопійовано в буфер!").show()
-            }
-            StudioItem.BACKUP_IMPORT -> {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                val clip = cm?.primaryClip?.getItemAt(0)?.text?.toString()
-                if (clip != null && NeogramConfig.importJson(clip)) {
-                    heroBanner.refresh()
-                    listView.adapter?.update(true)
-                    parentLayout?.rebuildFragments(0)
-                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "Конфіг Neogram успішно імпортовано!").show()
-                } else {
-                    BulletinFactory.of(this).createErrorBulletin("У буфері обміну немає валідного JSON Neogram").show()
+            StudioItem.GHOST_DETAILS -> presentFragment(NeogramGhostActivity())
+            StudioItem.ANTI_DELETE -> {
+                toggleBooleanSettingAndRefresh(item) {
+                    NeogramConfig.antiDeleteEnabled = it
+                    NeogramConfig.saveEditHistory = it
                 }
             }
+            StudioItem.VAULT_VIEW -> presentFragment(NeogramVaultActivity())
+            StudioItem.CONFIRM_CALL -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.confirmBeforeCall = it }
+            StudioItem.AD_BLOCK -> {
+                toggleBooleanSettingAndRefresh(item) {
+                    enableAdBlock = it
+                    NeogramConfig.hideSponsoredMessages = it
+                }
+            }
+            StudioItem.EXTERA_PLUGINS -> presentFragment(PluginsActivity())
+            StudioItem.EXTERA_ALL -> presentFragment(MainPreferencesActivity())
             StudioItem.RESET_DEFAULTS -> {
                 AlertDialog.Builder(context, resourceProvider)
                     .setTitle("Скинути налаштування Neogram?")
-                    .setMessage("Повернути всі параметри Liquid Glass, Привида та 120Hz до початкових?")
+                    .setMessage("Повернути чистий чорний фон, стандартний Liquid Glass та 120Hz оптимізацію?")
                     .setPositiveButton("Скинути") { _, _ ->
                         NeogramConfig.resetToDefaults()
                         heroBanner.refresh()
                         listView.adapter?.update(true)
                         parentLayout?.rebuildFragments(0)
-                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "Налаштування Neogram скинуто").show()
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "Налаштування скинуто").show()
                     }
                     .setNegativeButton("Скасувати", null)
                     .show()
@@ -254,36 +370,55 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         }
     }
 
-    /**
-     * Ultra-Minimalist Floating Crystal Glass Icon Header for Neogram Studio
-     * (Crisp machined crystal look — zero muddy/soapy clutter).
-     */
+    private fun launchCustomPhotoPicker() {
+        try {
+            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            startActivityForResult(Intent.createChooser(intent, "Оберіть фото для фону Neogram"), REQ_PICK_CUSTOM_BG)
+        } catch (_: Throwable) {
+            BulletinFactory.of(this).createErrorBulletin("Не вдалося відкрити галерею").show()
+        }
+    }
+
+    override fun onActivityResultFragment(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResultFragment(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK_CUSTOM_BG && resultCode == Activity.RESULT_OK) {
+            val uri = data?.data ?: return
+            val ctx = context ?: return
+            if (NeogramBackdropDrawable.importCustomWallpaper(ctx, uri)) {
+                listView.adapter?.update(true)
+                parentLayout?.rebuildFragments(0)
+                BulletinFactory.of(this).createSimpleBulletin(
+                    R.raw.done,
+                    "Власний фон застосовано",
+                    "Підлаштовано під ${NeogramBackdropDrawable.getRecommendedResolutionLabel(ctx)}"
+                ).show()
+            } else {
+                BulletinFactory.of(this).createErrorBulletin("Помилка обробки зображення").show()
+            }
+        }
+    }
+
     private class NeogramHeroView(context: Context) : LinearLayout(context) {
-        private val iconBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val iconRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val orbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = AndroidUtilities.dpf2(1.0f)
+            strokeWidth = AndroidUtilities.dpf2(0.95f)
         }
-        private val planePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xF5FFFFFF.toInt()
-            style = Paint.Style.FILL
-        }
-        private val planeShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x90CBD5E1.toInt()
-            style = Paint.Style.FILL
-        }
-        private val iconRect = RectF()
+        private val planePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF8FFFFFF.toInt() }
+        private val planeShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xA094B8DC.toInt() }
         private val planePath = android.graphics.Path()
         private val foldPath = android.graphics.Path()
         private val titleView: TextView
         private val subtitleView: TextView
-        private val statusView: TextView
 
         init {
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setWillNotDraw(false)
-            setPadding(dp(20f), dp(94f), dp(20f), dp(8f))
+            setPadding(dp(20f), dp(92f), dp(20f), dp(8f))
 
             titleView = TextView(context).apply {
                 text = "Neogram"
@@ -295,84 +430,67 @@ class NeogramStudioActivity : BasePreferencesActivity() {
             addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
 
             subtitleView = TextView(context).apply {
-                textSize = 13f
+                textSize = 12.5f
                 gravity = Gravity.CENTER
-                setTextColor(0x99E2E8F0.toInt())
+                setTextColor(0xA8CBD5E1.toInt())
             }
-            addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 3f, 0f, 6f))
-
-            statusView = TextView(context).apply {
-                textSize = 11.5f
-                gravity = Gravity.CENTER
-                setTextColor(0xCCE2E8F0.toInt())
-            }
-            addView(statusView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+            addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 4f, 0f, 4f))
             refresh()
         }
 
         fun refresh() {
             val ghostTxt = if (NeogramConfig.ghostModeEnabled) "Ghost ON" else "Ghost OFF"
-            val glassTxt = if (NeogramConfig.liquidGlassEverywhere) "Crystal Glass" else "Standard"
-            val hzTxt = if (NeogramConfig.force120Hz) "120Hz Spring" else "Auto Hz"
-            subtitleView.text = "${BuildVars.BUILD_VERSION_STRING} · OnePlus 12 Edition"
-            statusView.text = "$glassTxt  ·  $ghostTxt  ·  $hzTxt"
+            val modeTxt = if (NeogramPerformanceEngine.isEcoActive()) "Eco" else "120Hz"
+            subtitleView.text = "v${BuildVars.BUILD_VERSION_STRING}  ·  Liquid Glass  ·  $modeTxt  ·  $ghostTxt"
             invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val boxSize = dp(72f).toFloat()
-            val left = (width - boxSize) * 0.5f
-            val top = dp(12f).toFloat()
-            iconRect.set(left, top, left + boxSize, top + boxSize)
-            val rad = dp(20f).toFloat()
+            val rad = dp(35f).toFloat()
+            val cx = width * 0.5f
+            val cy = dp(48f).toFloat()
 
             val accent = NeogramGlassEngine.getPresetPrimaryAccent()
-            iconBoxPaint.shader = LinearGradient(
-                iconRect.left, iconRect.top, iconRect.right, iconRect.bottom,
+            orbPaint.shader = LinearGradient(
+                cx - rad, cy - rad, cx + rad, cy + rad,
                 intArrayOf(
-                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(Color.WHITE, accent, 0.16f), 58),
-                    0x20181C22,
-                    0x380E1116
+                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFF38BDF8.toInt(), accent, 0.35f), 54),
+                    0x20151C28
                 ),
-                floatArrayOf(0f, 0.55f, 1f),
-                Shader.TileMode.CLAMP
+                null, Shader.TileMode.CLAMP
             )
-            canvas.drawRoundRect(iconRect, rad, rad, iconBoxPaint)
+            canvas.drawCircle(cx, cy, rad, orbPaint)
 
-            iconRimPaint.shader = LinearGradient(
-                iconRect.left, iconRect.top, iconRect.right, iconRect.bottom,
-                intArrayOf(
-                    0xCCFFFFFF.toInt(),
-                    ColorUtils.setAlphaComponent(accent, 90),
-                    0x44FFFFFF
-                ),
-                floatArrayOf(0f, 0.48f, 1f),
-                Shader.TileMode.CLAMP
+            rimPaint.shader = LinearGradient(
+                cx - rad, cy - rad, cx + rad, cy + rad,
+                intArrayOf(0xAAFFFFFF.toInt(), 0x24FFFFFF, 0x58FFFFFF),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
             )
-            canvas.drawRoundRect(iconRect, rad, rad, iconRimPaint)
+            canvas.drawCircle(cx, cy, rad, rimPaint)
 
-            // Crisp minimalist paper-plane glyph centered inside crystal icon
-            val s = boxSize
+            val s = rad * 1.45f
+            val left = cx - s * 0.5f
+            val top = cy - s * 0.5f
             planePath.reset()
-            planePath.moveTo(left + s * 0.76f, top + s * 0.27f)
-            planePath.lineTo(left + s * 0.22f, top + s * 0.49f)
-            planePath.lineTo(left + s * 0.44f, top + s * 0.57f)
+            planePath.moveTo(left + s * 0.78f, top + s * 0.25f)
+            planePath.lineTo(left + s * 0.20f, top + s * 0.49f)
+            planePath.lineTo(left + s * 0.44f, top + s * 0.58f)
             planePath.close()
             canvas.drawPath(planePath, planePaint)
 
             planePath.reset()
-            planePath.moveTo(left + s * 0.76f, top + s * 0.27f)
-            planePath.lineTo(left + s * 0.50f, top + s * 0.61f)
-            planePath.lineTo(left + s * 0.64f, top + s * 0.75f)
+            planePath.moveTo(left + s * 0.78f, top + s * 0.25f)
+            planePath.lineTo(left + s * 0.51f, top + s * 0.62f)
+            planePath.lineTo(left + s * 0.65f, top + s * 0.76f)
             planePath.close()
             canvas.drawPath(planePath, planePaint)
 
             foldPath.reset()
-            foldPath.moveTo(left + s * 0.76f, top + s * 0.27f)
-            foldPath.lineTo(left + s * 0.44f, top + s * 0.57f)
+            foldPath.moveTo(left + s * 0.78f, top + s * 0.25f)
+            foldPath.lineTo(left + s * 0.44f, top + s * 0.58f)
             foldPath.lineTo(left + s * 0.47f, top + s * 0.71f)
-            foldPath.lineTo(left + s * 0.50f, top + s * 0.61f)
+            foldPath.lineTo(left + s * 0.51f, top + s * 0.62f)
             foldPath.close()
             canvas.drawPath(foldPath, planeShadowPaint)
         }
