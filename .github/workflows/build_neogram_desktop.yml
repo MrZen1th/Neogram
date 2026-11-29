@@ -39,7 +39,7 @@ jobs:
           Set-Content -Path neogram.rc -Value $rc -Encoding ASCII
           windres neogram.rc -O coff -o neogram_res.o
           g++ -O2 -s -static -static-libgcc -static-libstdc++ -municode -mwindows desktop/win/neogram_launcher.cpp neogram_res.o -o Neogram.exe -lpsapi -ldwmapi -lshlwapi -lgdi32 -luser32
-          ls -lh Neogram.exe
+          Get-Item Neogram.exe | Select-Object Name, Length
 
       - name: Fetch Native C++ Qt6 Core (AyuGramDesktop v7.2.9 x64)
         shell: pwsh
@@ -70,7 +70,7 @@ jobs:
           "@ | Set-Content -Path pkg/README_WINDOWS.txt -Encoding UTF8
 
           Compress-Archive -Path pkg/* -DestinationPath Neogram-Desktop-Windows-x64.zip -Force
-          ls -lh Neogram-Desktop-Windows-x64.zip
+          Get-Item Neogram-Desktop-Windows-x64.zip | Select-Object Name, Length
 
       - name: Upload Windows Artifact
         uses: actions/upload-artifact@v4
