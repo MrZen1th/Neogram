@@ -59,7 +59,8 @@ jobs:
         working-directory: upstream
         shell: pwsh
         run: |
-          npm ci --legacy-peer-deps
+          npm ci
+          if (!(Test-Path "node_modules/highlight.js")) { npm install --no-save highlight.js }
           npm run build:production
           Get-Item dist/index.html | Select-Object Name, Length
 
@@ -140,7 +141,8 @@ jobs:
         working-directory: upstream
         run: |
           set -euo pipefail
-          npm ci --legacy-peer-deps
+          npm ci
+          if [ ! -d "node_modules/highlight.js" ]; then npm install --no-save highlight.js; fi
           npm run build:production
           ls -lh dist/index.html
 
