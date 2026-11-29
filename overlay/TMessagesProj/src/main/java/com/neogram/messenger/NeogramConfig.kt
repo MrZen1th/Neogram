@@ -80,11 +80,17 @@ object NeogramConfig {
         "Власний текст"
     )
 
-    // --- First boot defaults (v5 = Pure Black Default + Machined Crystal Glass + Motion Blur + Weak-Device Optimization) ---
+    // --- First boot defaults (v6 = Zero-Flicker + Exo 2 Bold Geometric Ukrainian Font + Fuller Top Glass + Pure Black) ---
     @JvmStatic
     var initializedDefaults: Boolean
-        get() = getPrefs().getBoolean("initialized_defaults_v5", false)
-        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v5", v).apply()
+        get() = getPrefs().getBoolean("initialized_defaults_v6", false)
+        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v6", v).apply()
+
+    /** Global Neogram geometric bold Ukrainian font (Exo 2 SemiBold / Bold) across entire app */
+    @JvmStatic
+    var customGeometricFont: Boolean
+        get() = getPrefs().getBoolean("custom_geometric_font", true)
+        set(v) = getPrefs().edit().putBoolean("custom_geometric_font", v).apply()
 
     // =========================================================================
     // 1. LIQUID GLASS ENGINE (Повсюди прозоре скло)

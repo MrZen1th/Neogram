@@ -21,6 +21,7 @@ import com.exteragram.messenger.preferences.BasePreferencesActivity
 import com.exteragram.messenger.preferences.MainPreferencesActivity
 import com.neogram.messenger.NeogramBackdropDrawable
 import com.neogram.messenger.NeogramConfig
+import com.neogram.messenger.NeogramFontEngine
 import com.neogram.messenger.NeogramGhostController
 import com.neogram.messenger.NeogramGlassEngine
 import com.neogram.messenger.NeogramHistoryDB
@@ -53,6 +54,7 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         GLASS_PRESET,
         BACKDROP_THEME,
         CUSTOM_PHOTO_BG,
+        CUSTOM_FONT,
         TRANSITION_BLUR,
         ADVANCED_GLASS,
         // 2. Плавність 120Hz та Оптимізація
@@ -121,6 +123,16 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 icon = R.drawable.msg_gallery,
                 value = if (hasCustom && NeogramConfig.backdropTheme == 6) "Активне" else "Галерея",
                 subtext = "Рекомендовано для вашого екрана: $recRes (інший формат підлаштується автоматично)",
+                searchable = false
+            )
+        )
+        items.add(
+            uCheck(
+                StudioItem.CUSTOM_FONT,
+                "Фірмовий шрифт Neogram (Exo 2)",
+                NeogramConfig.customGeometricFont,
+                subtext = "Жирніший геометричний український шрифт у всьому додатку",
+                icon = R.drawable.msg_edit,
                 searchable = false
             )
         )
@@ -311,6 +323,13 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 }
             }
             StudioItem.CUSTOM_PHOTO_BG -> launchCustomPhotoPicker()
+            StudioItem.CUSTOM_FONT -> {
+                toggleBooleanSettingAndRefresh(item) {
+                    NeogramConfig.customGeometricFont = it
+                    NeogramFontEngine.clearCache()
+                    parentLayout?.rebuildFragments(0)
+                }
+            }
             StudioItem.TRANSITION_BLUR -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.transitionMotionBlur = it }
             StudioItem.ADVANCED_GLASS -> presentFragment(NeogramGlassActivity())
             StudioItem.ANIM_PRESET -> {

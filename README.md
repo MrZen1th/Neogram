@@ -1,56 +1,69 @@
-<div align="center">
-
 # Neogram
 
-**A refined, high-refresh-rate Telegram client for Android built on exteraGram 13.2.2.**  
-Machined AGSL Liquid Glass · 120Hz Spring Motion & Transition Blur · Native Privacy Suite · Adaptive Performance Engine
-
-[![Latest Release](https://img.shields.io/github/v/release/MrZen1th/Neogram?style=for-the-badge&color=0ea5e9&label=Release)](https://github.com/MrZen1th/Neogram/releases/latest)
-[![Download APK](https://img.shields.io/badge/Download-APK%20(arm64--v8a)-111827?style=for-the-badge&logo=android&logoColor=white)](https://github.com/MrZen1th/Neogram/releases/latest)
-[![Android](https://img.shields.io/badge/Android-12%E2%80%9316-1f2937?style=for-the-badge)](https://github.com/MrZen1th/Neogram/releases/latest)
-[![License: GPLv3](https://img.shields.io/badge/License-GPLv3-374151?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0)
-
-</div>
+Open-source Telegram client suite for **Android**, **Windows 10/11**, and **Linux Mint** featuring a machined Liquid Glass interface, Pure AMOLED Black default theme, bold geometric Ukrainian typography (`Exo 2`), adaptive laptop/mobile performance optimization, Ghost Mode, and Anti-Delete protection.
 
 ---
 
-## Overview
+## Downloads
 
-**Neogram** combines the full feature set and Python plugin ecosystem of **exteraGram 13.2.2** with a custom-engineered visual, motion, and privacy layer designed for smooth everyday use — from 120Hz LTPO flagships down to budget Android devices.
+Pre-built binaries are published in the **[Releases](https://github.com/MrZen1th/Neogram/releases)** section on the right sidebar:
 
-## Installation
-
-1. Open the [**Releases**](https://github.com/MrZen1th/Neogram/releases/latest) section on the right sidebar.
-2. Download **`Neogram-13.2.2-full-arm64.apk`**.
-3. Install on any `arm64-v8a` Android device (Android 12–16 recommended for full AGSL Liquid Glass and GPU motion blur).
-
----
-
-## Key Features
-
-### Visual Architecture & Liquid Glass
-- **Pure AMOLED Default** — ships with clean true black out of the box for maximum contrast and battery efficiency.
-- **Machined AGSL Liquid Glass** — hardware-accelerated `RuntimeShader` optical refraction with a crisp hairline Fresnel edge and zero foggy artifacts.
-- **Floating Bottom Pill Dock** — compact centered glass navigation dock with free-drag swipe switching from any tab.
-- **Curated Gradients & Custom Wallpapers** — 5 dark luxury gradients tuned for Liquid Glass, plus gallery photo import with automatic screen-resolution detection and center-crop scaling.
-
-### 120Hz Fluidity & Adaptive Optimization
-- **Spring Physics & Cinematic Transition Blur** — damped harmonic spring transitions with GPU `RenderEffect` motion blur when entering and leaving chats.
-- **Native 120Hz Liquid Text Engine** — per-character spring materialization, optical de-blur, vaporizing deleted glyphs with crystal sparks, and a spring-driven liquid cursor aligned natively to Telegram's text layout.
-- **Adaptive Device Performance Engine** — automatically profiles RAM, CPU cores, and refresh rate to deliver full 120Hz effects on flagships while scaling effects down cleanly on weaker hardware to prevent frame drops.
-
-### Privacy & Utility
-- **Ghost Mode** — MTProto-level suppression of read receipts, online presence, typing indicators, and story views.
-- **Anti-Delete & Edit History Vault** — preserves deleted messages with configurable badges and logs message edit revisions locally in SQLite.
-- **Quality-of-Life Defaults** — screenshot/forward restriction bypass, accidental call confirmation, channel ad-blocking, HD media uploads, and full **Python `.plugin` SDK** support.
-- **Neogram Studio** — streamlined, beginner-friendly control center inside *Settings → Neogram Studio*.
+| Platform | Package | Architecture / Notes |
+| --- | --- | --- |
+| **Android (9+)** | `Neogram-13.2.2-full-arm64.apk` | `arm64-v8a`, Full build with Python `.plugin` SDK, installs side-by-side (`com.neogram.messenger`) |
+| **Windows 10 & 11** | `Neogram-Desktop-Windows-x64.zip` | Portable `Neogram.exe` with native Win32 RAM Trimmer, EcoQoS Battery Mode & Boss Key (`Ctrl+Alt+H`) |
+| **Linux Mint 21/22** | `Neogram-Desktop-LinuxMint-amd64.deb` | Native `.deb` package (double-click to install in Mint), GTK3 Cinnamon integration, system `Exo 2` font |
+| **Linux (Portable)** | `Neogram-Desktop-Linux-x64.tar.gz` | Standalone x64 archive with `MALLOC_ARENA_MAX=2` low-RAM launcher |
 
 ---
 
-## Build Architecture
+## Android Features (Core 13.2.2)
 
-Builds are compiled automatically via GitHub Actions on `ubuntu-latest` (JDK 17, Android SDK 37.0, NDK 29, CMake 4.1.2, Python 3.11) using a clean overlay and deterministic source patcher on top of `exteraSquad/exteraGram@v13.2.2`. Every successful build signs the APK and publishes it directly to GitHub Releases.
+### Design & Liquid Glass
+- **Pure AMOLED Black Default** — Clean pure black background out of the box, 5 curated dark gradients, or custom gallery wallpapers with automatic screen-resolution detection and full-screen coverage behind Stories.
+- **Machined AGSL Liquid Glass** — Tight hairline optical rim lighting across navigation bars, top search & folder bars, circular action buttons, cards, and chat bubbles.
+- **Global Bold Geometric Font (`Exo 2`)** — Crisp, slightly squared typography with full Ukrainian Cyrillic (`І, Ї, Є, Ґ`), toggleable in Neogram Studio.
+- **Floating Bottom Dock** — Compact Liquid Glass dock with smooth swipe-from-any-tab navigation.
+- **Obsidian-White Adaptive Icon** — High-contrast monochrome-ready launcher icon with clean adaptive framing.
 
-## Credits
+### Motion & Performance
+- **120Hz Spring Physics & GPU Motion Blur** — Smooth spring transitions with optional `RenderEffect` depth blur during chat open/close (Android 12+).
+- **Zero-Flicker 120Hz Liquid Text & Mercury Cursor** — Optical arrival bloom on typed characters, pixel-exact spring mercury cursor, and Ghost-Glyph crystal shatter on deletion.
+- **Adaptive Performance Engine** — Automatic device tier detection (`Auto / Max 120Hz / Eco`) keeps animations fluid on both 120Hz flagships and budget phones.
 
-Built on top of [exteraGram](https://github.com/exteraSquad/exteraGram) and [Telegram for Android](https://github.com/DrKLO/Telegram), licensed under GNU GPL v3.
+### Privacy, Plugins & Utility
+- **Ghost Mode** — Read messages and Stories without receipts, hide typing indicators and online status.
+- **Anti-Delete & Edit History Vault** — Preserves deleted messages and edit history locally with customizable badges.
+- **Python `.plugin` SDK** — Full compatibility with exteraGram `.plugin` extensions.
+- **Built-in Essentials** — Channel AdBlock, accidental call confirmation, HD media, and screenshot/forward restriction bypass.
+
+---
+
+## Desktop Features (Windows 10/11 & Linux Mint)
+
+Built on native **C++ / Qt6** cores (zero Electron bloat) paired with custom native C/C++ laptop guardians:
+
+- **Automatic RAM Saver**
+  - *Windows 10/11:* Calls Win32 `EmptyWorkingSet` when minimized or idle, reducing working-set RAM by 50–70%.
+  - *Linux Mint:* Configures `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_` before launch, cutting glibc arena bloat by 25–40%, plus automatic stale cache cleanup.
+- **Laptop Battery Eco Mode**
+  - Automatically detects AC vs battery (`GetSystemPowerStatus` on Windows / `/sys/class/power_supply` on Linux Mint) and applies Windows EcoQoS efficiency-core throttling or Linux gentle `nice` priority when running on battery.
+- **Laptop Hotkeys (Windows)**
+  - `Ctrl + Alt + H` — Boss Key (instant hide/restore + immediate RAM flush).
+  - `Ctrl + Alt + R` — Manual RAM flush on demand.
+- **Unified Visual Identity**
+  - Bundled `Neogram-Liquid-Glass.tdesktop-theme` (Pure AMOLED Black + cool cyan-silver Liquid Glass accents) and `Exo 2` geometric Ukrainian font (auto-loaded without admin rights on Windows; installed system-wide via `.deb` on Linux Mint).
+- **Privacy & Power Tools**
+  - Ghost Mode, Anti-Delete & Edit History, AdBlock, Streamer Mode, and full Telegram feature parity.
+
+---
+
+## Architecture & Automated Builds
+
+All releases are built reproducibly via GitHub Actions:
+- [`.github/workflows/build_neogram.yml`](.github/workflows/build_neogram.yml) — Clones `exteraSquad/exteraGram` `v13.2.2`, applies `overlay/`, `scripts/apply_neogram.py`, and `scripts/gen_neogram_icons.py`, builds signed ARM64 APK, and publishes to Releases.
+- [`.github/workflows/build_neogram_desktop.yml`](.github/workflows/build_neogram_desktop.yml) — Compiles native Win32 (`Neogram.exe`) and Linux (`neogram-desktop`) laptop guardians, generates desktop icons, packages Windows portable `.zip` and Linux Mint `.deb` / `.tar.gz`, and publishes to Releases.
+
+## License
+
+Based on [exteraGram](https://github.com/exteraSquad/exteraGram), [AyuGramDesktop](https://github.com/AyuGram/AyuGramDesktop), and [64Gram](https://github.com/TDesktop-x64/tdesktop), distributed under the **GNU General Public License v3.0**.

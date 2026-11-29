@@ -126,8 +126,8 @@ object NeogramCrystalRenderer {
         if (canvas == null || bounds == null || !NeogramConfig.liquidGlassEverywhere) return false
         if (bounds.width() <= 4 || bounds.height() <= 4 || alpha <= 0.01f) return true
 
-        // Clean inner breathing room so the active pill never collides with the outer Liquid Glass capsule
-        val insetY = dpf2(1.5f)
+        // Clean inner breathing room & sleeker squircle corners for the fuller 44dp top folder bar
+        val insetY = dpf2(1.0f)
         val insetX = dpf2(1.0f)
         folderRect.set(
             bounds.left + insetX,
@@ -136,7 +136,7 @@ object NeogramCrystalRenderer {
             bounds.bottom - insetY
         )
         if (folderRect.height() <= 4f || folderRect.width() <= 4f) return true
-        val rad = folderRect.height() * 0.5f
+        val rad = minOf(folderRect.height() * 0.5f, dpf2(12f))
 
         val accent = NeogramGlassEngine.getPresetPrimaryAccent()
         val isMono = NeogramConfig.glassPreset == 0 || NeogramConfig.glassPreset == 1 || NeogramConfig.glassPreset == 5

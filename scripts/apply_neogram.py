@@ -692,21 +692,30 @@ def main():
         label="ExteraConfig bottomNavigationBarMode default FLOATING",
     )
 
-    # 23. FilterTabsView.java — Sleek borderless translucent folder droplet (matches bottom floating dock!)
+    # 23. FilterTabsView.java — Fuller 44dp squircle folder bar + sleek borderless active pill (matches bottom dock!)
     patch_once(
         "TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java",
         "            final int y = height / 2 - dp(14);\n"
         "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
         "            selectorDrawable.setAlpha(31);\n"
         "            selectorDrawable.draw(canvas);",
-        "            final int y = height / 2 - dp(13);\n"
-        "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(26));\n"
+        "            final int y = height / 2 - dp(16);\n"
+        "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(32));\n"
         "            if (!com.neogram.messenger.NeogramCrystalRenderer.drawFolderSelectorGlass(canvas, selectorDrawable.getBounds(), listView.getAlpha())) {\n"
         "                selectorDrawable.setAlpha(31);\n"
         "                selectorDrawable.draw(canvas);\n"
         "            }",
         required=True,
-        label="FilterTabsView sleek borderless Liquid Glass droplet selector",
+        label="FilterTabsView fuller 32dp borderless Liquid Glass selector",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java",
+        "        clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9),\n"
+        "            dp(16), dp(16), Path.Direction.CW);",
+        "        clipPath.addRoundRect(dp(6), dp(6), w - dp(6), h - dp(6),\n"
+        "            dp(14), dp(14), Path.Direction.CW);",
+        required=True,
+        label="FilterTabsView wider rectangular-squircle clipPath",
     )
     patch_once(
         "TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java",
@@ -911,7 +920,105 @@ def main():
         label="SettingsActivity Liquid Glass circles on Search & 3-dots buttons",
     )
 
-    print("=== All Neogram v5 (Pure Black Default + Machined Glass + Motion Blur + Swipe Anywhere + Custom Photo BG + Weak-Device Optimization) patches applied cleanly! ===")
+    # 32. AndroidUtilities.java & Theme.java — Global Neogram Bold Geometric Ukrainian Font (Exo 2 SemiBold/Bold)!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java",
+        "    public static Typeface bold() {\n"
+        "        if (mediumTypeface == null) {",
+        "    public static Typeface bold() {\n"
+        "        if (com.neogram.messenger.NeogramConfig.getCustomGeometricFont()) {\n"
+        "            Typeface neoBold = com.neogram.messenger.NeogramFontEngine.getTypeface(TYPEFACE_ROBOTO_MEDIUM);\n"
+        "            if (neoBold != null) return neoBold;\n"
+        "        }\n"
+        "        if (mediumTypeface == null) {",
+        required=True,
+        label="AndroidUtilities bold() global Exo 2 Ukrainian geometric font",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java",
+        "    public static Typeface getTypeface(String assetPath) {\n"
+        "        return typefaceCache.computeIfAbsent(assetPath, path -> {",
+        "    public static Typeface getTypeface(String assetPath) {\n"
+        "        if (com.neogram.messenger.NeogramConfig.getCustomGeometricFont()) {\n"
+        "            Typeface neoFont = com.neogram.messenger.NeogramFontEngine.getTypeface(assetPath);\n"
+        "            if (neoFont != null) return neoFont;\n"
+        "        }\n"
+        "        return typefaceCache.computeIfAbsent(assetPath, path -> {",
+        required=True,
+        label="AndroidUtilities getTypeface() global Exo 2 Ukrainian geometric font",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
+        "                dialogs_messagePaint[a] = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);",
+        "                dialogs_messagePaint[a] = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);\n"
+        "                dialogs_messagePaint[a].setTypeface(AndroidUtilities.regular());",
+        required=True,
+        label="Theme dialogs_messagePaint Exo 2 font",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
+        "                chat_msgTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);",
+        "                chat_msgTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);\n"
+        "                chat_msgTextPaint.setTypeface(AndroidUtilities.regular());",
+        required=True,
+        label="Theme chat_msgTextPaint Exo 2 font",
+    )
+
+    # 33. DialogsActivity.java & FragmentSearchField.java — Fuller, wider, rectangular-squircle Top Search & Folder Liquid Glass bars!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+        "    public static final int FILTER_TABS_HEIGHT = 36;",
+        "    public static final int FILTER_TABS_HEIGHT = 44;",
+        required=True,
+        label="DialogsActivity taller FILTER_TABS_HEIGHT = 44dp",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+        "            filterTabsViewBackground.setRadius(dp(18));\n"
+        "            filterTabsViewBackground.setPadding(dp(6.666f));\n"
+        "            filterTabsView.setPadding(0, dp(7), 0, dp(7));\n"
+        "            filterTabsView.setBlurredBackground(filterTabsViewBackground);\n"
+        "            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, 4, 0, 4, 0));",
+        "            filterTabsViewBackground.setRadius(dp(15));\n"
+        "            filterTabsViewBackground.setPadding(dp(4.5f));\n"
+        "            filterTabsView.setPadding(0, dp(6), 0, dp(6));\n"
+        "            filterTabsView.setBlurredBackground(filterTabsViewBackground);\n"
+        "            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44 + 6 + 6, Gravity.TOP, 2, 0, 2, 0));",
+        required=True,
+        label="DialogsActivity fuller rectangular-squircle top folder glass bar",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+        "            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 7, -2, 7, 0));",
+        "            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.TOP, 4, -2, 4, 0));",
+        required=True,
+        label="DialogsActivity fuller wider top search bar",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java",
+        "    public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {\n"
+        "        drawable.setRadius(dp(20));\n"
+        "        drawable.setPadding(dp(4));\n"
+        "        blurredBackgroundDrawable = drawable;\n"
+        "    }",
+        "    public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {\n"
+        "        drawable.setRadius(dp(15));\n"
+        "        drawable.setPadding(dp(3));\n"
+        "        blurredBackgroundDrawable = drawable;\n"
+        "    }",
+        required=True,
+        label="FragmentSearchField rectangular-squircle Liquid Glass radius",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java",
+        "        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);",
+        "        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);\n"
+        "        editText.setTypeface(AndroidUtilities.regular());",
+        required=True,
+        label="FragmentSearchField Exo 2 geometric font",
+    )
+
+    print("=== All Neogram v6 (Zero-Flicker Typing + Exo 2 Bold Ukrainian Font + Fuller Top Glass + Obsidian-White Adaptive Icon) patches applied cleanly! ===")
 
 
 if __name__ == "__main__":

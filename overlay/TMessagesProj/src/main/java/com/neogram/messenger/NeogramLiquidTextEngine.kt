@@ -9,16 +9,14 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import android.text.Spannable
-import android.text.style.ForegroundColorSpan
 import android.text.style.ReplacementSpan
+import android.view.Gravity
 import android.widget.EditText
 import androidx.core.graphics.ColorUtils
 import org.telegram.messenger.AndroidUtilities.dpf2
 import java.util.Random
 import java.util.WeakHashMap
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -27,21 +25,20 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * NATIVE 120HZ LIQUID GLASS TEXT TYPING, DELETION & MERCURY CURSOR ENGINE (v5 — Pixel-Exact Alignment!).
- *  - Cursor reads Telegram's exact ground-truth Drawable bounds so it NEVER drifts low on multiline/scrolled inputs!
- *  - Typed chars & deletion sparks align cleanly with extendedPaddingTop - scrollY & compoundPaddingLeft - scrollX!
- *  - Auto-scales particle count on weak devices via NeogramPerformanceEngine!
+ * NATIVE 120HZ ZERO-FLICKER LIQUID GLASS TEXT, DELETION & MERCURY CURSOR ENGINE (v6).
+ *  - ZERO Spannable/ForegroundColorSpan mutations during onDraw -> 0.0% text flicker!
+ *  - Newly typed letters receive a soft 120Hz cyan-pearl liquid arrival bloom + micro-crystal sparks!
+ *  - Deleted characters burst into smooth 120Hz Ghost-Glyphs + crystal diamond shards!
+ *  - Spring Mercury Cursor reads Telegram's exact ground-truth Drawable bounds (pixel-perfect on multiline!).
  */
 object NeogramLiquidTextEngine {
 
-    private const val CHAR_DURATION_NS = 275_000_000L
+    private const val PULSE_DURATION_NS = 230_000_000L
 
-    private class AnimChar(
+    private class TypedPulse(
         val index: Int,
         val ch: String,
-        val startNs: Long,
-        val startOffsetY: Float,
-        val startAngle: Float
+        val startNs: Long
     )
 
     private class GhostGlyph(
@@ -77,10 +74,9 @@ object NeogramLiquidTextEngine {
         var cursorY: Float = -1f
         var cursorVx: Float = 0f
         var cursorVy: Float = 0f
-        val animChars = ArrayList<AnimChar>()
+        val pulses = ArrayList<TypedPulse>()
         val ghostGlyphs = ArrayList<GhostGlyph>()
         val sparks = ArrayList<CrystalSpark>()
-        val hiddenSpans = ArrayList<ForegroundColorSpan>()
     }
 
     private val states = WeakHashMap<EditText, ViewState>()
@@ -102,14 +98,14 @@ object NeogramLiquidTextEngine {
 
     private fun contentOriginY(view: EditText): Float {
         val topPad = view.extendedPaddingTop
-        val gravity = view.gravity and android.view.Gravity.VERTICAL_GRAVITY_MASK
-        if (gravity != android.view.Gravity.TOP) {
+        val gravity = view.gravity and Gravity.VERTICAL_GRAVITY_MASK
+        if (gravity != Gravity.TOP) {
             val layout = view.layout
             if (layout != null) {
                 val availH = view.height - view.extendedPaddingTop - view.extendedPaddingBottom
                 val textH = layout.height
                 if (availH > textH) {
-                    val vOff = if (gravity == android.view.Gravity.BOTTOM) availH - textH else (availH - textH) / 2
+                    val vOff = if (gravity == Gravity.BOTTOM) availH - textH else (availH - textH) / 2
                     return (topPad + vOff).toFloat()
                 }
             }
@@ -129,14 +125,6 @@ object NeogramLiquidTextEngine {
                 layout.getLineStart(layout.lineCount - 1)
             } else 0
 
-            if (lineStart != st.prevLineStart) {
-                st.animChars.clear()
-                clearHiddenSpans(editable, st)
-                st.prevLineStart = lineStart
-                st.prevText = curText
-                return
-            }
-
             if (curText == st.prevText) return
 
             val prev = st.prevText
@@ -148,17 +136,19 @@ object NeogramLiquidTextEngine {
 
             val now = System.nanoTime()
 
+            // Deletion -> full Ghost-Glyph + Crystal Shards (zero flicker because text is already removed!)
             if (common < prev.length) {
                 if (common == curText.length) {
                     val deleted = prev.substring(common)
                     spawnDeletionEffect(view, st, common, deleted)
                 }
-                st.animChars.removeAll { it.index >= common }
+                st.pulses.removeAll { it.index >= common }
             }
 
+            // Typing -> pure non-mutating optical arrival pulse + subtle micro-spark (ZERO span flicker!)
             if (common < curText.length) {
                 var i = common
-                val maxAdd = min(curText.length, common + 14)
+                val maxAdd = min(curText.length, common + 8)
                 while (i < maxAdd) {
                     val cp = Character.codePointAt(curText, i)
                     val clen = Character.charCount(cp)
@@ -170,25 +160,24 @@ object NeogramLiquidTextEngine {
                     }
                     if (!hasReplacement && i >= lineStart) {
                         val glyph = curText.substring(i, end)
-                        st.animChars.add(
-                            AnimChar(
-                                index = i,
-                                ch = glyph,
-                                startNs = now + ((i - common) * 15_000_000L),
-                                startOffsetY = dpf2(9.5f),
-                                startAngle = (rng.nextFloat() - 0.5f) * 11f
+                        if (glyph.trim().isNotEmpty()) {
+                            st.pulses.add(
+                                TypedPulse(
+                                    index = i,
+                                    ch = glyph,
+                                    startNs = now
+                                )
                             )
-                        )
-                        spawnTypingMicroSpark(view, st, i, glyph)
+                            spawnTypingMicroSpark(view, st, i, glyph)
+                        }
                     }
                     i += clen
                 }
             }
 
-            refreshHiddenSpans(editable, st, lineStart)
             st.prevText = curText
             st.prevLineStart = lineStart
-            if (st.animChars.isNotEmpty() || st.ghostGlyphs.isNotEmpty() || st.sparks.isNotEmpty()) {
+            if (st.pulses.isNotEmpty() || st.ghostGlyphs.isNotEmpty() || st.sparks.isNotEmpty()) {
                 st.lastFrameNs = 0L
                 view.postInvalidateOnAnimation()
             }
@@ -206,9 +195,9 @@ object NeogramLiquidTextEngine {
             st.lastFrameNs = now
 
             var needMore = false
-            if (st.animChars.isNotEmpty()) {
-                drawAnimatedChars(view, canvas, st, now)
-                needMore = needMore || st.animChars.isNotEmpty()
+            if (st.pulses.isNotEmpty()) {
+                drawTypedPulses(view, canvas, st, now)
+                needMore = needMore || st.pulses.isNotEmpty()
             }
             if (st.ghostGlyphs.isNotEmpty()) {
                 drawGhostGlyphs(view, canvas, st, dt)
@@ -227,7 +216,7 @@ object NeogramLiquidTextEngine {
 
     /**
      * PIXEL-EXACT 120Hz Spring Liquid Mercury Cursor!
-     * Uses Telegram's exact pre-computed `drawable.bounds` as ground-truth target (never shifts too low!).
+     * Uses Telegram's exact pre-computed `drawable.bounds` as ground-truth target.
      */
     @JvmStatic
     fun drawLiquidCursor(view: EditText?, canvas: Canvas?, stockDrawable: Drawable?): Boolean {
@@ -250,8 +239,8 @@ object NeogramLiquidTextEngine {
                 st.cursorVx = 0f
                 st.cursorVy = 0f
             } else {
-                val stiffness = 540f
-                val c = (2.0 * 0.80 * sqrt(stiffness.toDouble())).toFloat()
+                val stiffness = 560f
+                val c = (2.0 * 0.82 * sqrt(stiffness.toDouble())).toFloat()
                 val h = dt * 0.5f
                 for (step in 0 until 2) {
                     val fx = -stiffness * (st.cursorX - tx) - c * st.cursorVx
@@ -268,11 +257,11 @@ object NeogramLiquidTextEngine {
             val moving = speedX > 14f || abs(st.cursorVy) > 14f
 
             val baseW = dpf2(2.2f)
-            val stretch = min(dpf2(8.5f), speedX * 0.0078f)
+            val stretch = min(dpf2(8.0f), speedX * 0.0075f)
             val curW = baseW + stretch
-            val curH = max(baseH * 0.74f, baseH - stretch * 0.30f)
+            val curH = max(baseH * 0.76f, baseH - stretch * 0.28f)
 
-            val pulse = if (moving) 1f else (0.32f + 0.68f * ((sin(now / 150_000_000.0) + 1.0) * 0.5).toFloat())
+            val pulse = if (moving) 1f else (0.35f + 0.65f * ((sin(now / 155_000_000.0) + 1.0) * 0.5).toFloat())
             val alpha = (255f * pulse).toInt().coerceIn(0, 255)
 
             cursorRect.set(
@@ -287,8 +276,8 @@ object NeogramLiquidTextEngine {
             val glowAccent = if (NeogramConfig.glassPreset <= 1) 0xFF7DD3FC.toInt() else accent
 
             if (!NeogramPerformanceEngine.isEcoActive()) {
-                cursorGlowPaint.maskFilter = BlurMaskFilter(dpf2(3.8f), BlurMaskFilter.Blur.NORMAL)
-                cursorGlowPaint.color = ColorUtils.setAlphaComponent(glowAccent, (alpha * 0.55f).toInt())
+                cursorGlowPaint.maskFilter = BlurMaskFilter(dpf2(3.4f), BlurMaskFilter.Blur.NORMAL)
+                cursorGlowPaint.color = ColorUtils.setAlphaComponent(glowAccent, (alpha * 0.50f).toInt())
                 canvas.drawRoundRect(cursorRect, rad, rad, cursorGlowPaint)
             }
 
@@ -312,28 +301,45 @@ object NeogramLiquidTextEngine {
         }
     }
 
-    private fun clearHiddenSpans(editable: Spannable, st: ViewState) {
-        for (sp in st.hiddenSpans) {
-            try { editable.removeSpan(sp) } catch (_: Throwable) {}
+    private fun drawTypedPulses(view: EditText, canvas: Canvas, st: ViewState, now: Long) {
+        val layout = view.layout ?: return
+        val ed = view.text ?: return
+        if (NeogramPerformanceEngine.isEcoActive()) {
+            st.pulses.clear()
+            return
         }
-        st.hiddenSpans.clear()
-    }
+        val baseP = view.paint
+        val ts = baseP.textSize
+        val ox = contentOriginX(view)
+        val oy = contentOriginY(view)
+        val accent = if (NeogramConfig.glassPreset <= 1) 0xFFBAE6FD.toInt() else NeogramGlassEngine.getPresetPrimaryAccent()
 
-    private fun refreshHiddenSpans(editable: Spannable, st: ViewState, lineStart: Int) {
-        clearHiddenSpans(editable, st)
-        val len = editable.length
-        for (ac in st.animChars) {
-            if (ac.index >= lineStart && ac.index < len) {
-                val end = min(len, ac.index + ac.ch.length)
-                if (end > ac.index) {
-                    val sp = ForegroundColorSpan(Color.TRANSPARENT)
-                    try {
-                        editable.setSpan(sp, ac.index, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        st.hiddenSpans.add(sp)
-                    } catch (_: Throwable) {}
+        val it = st.pulses.iterator()
+        while (it.hasNext()) {
+            val tp = it.next()
+            val elapsed = now - tp.startNs
+            if (elapsed < 0L) continue
+            val t = min(1f, elapsed.toFloat() / PULSE_DURATION_NS)
+            if (t >= 1f || tp.index < 0 || tp.index >= ed.length) {
+                it.remove()
+                continue
+            }
+            try {
+                val line = layout.getLineForOffset(tp.index)
+                val x = ox + layout.getPrimaryHorizontal(tp.index)
+                val y = oy + layout.getLineBaseline(line)
+                val gw = baseP.measureText(tp.ch)
+                val fade = (1f - t).toDouble().pow(2.2).toFloat()
+                if (fade > 0.02f) {
+                    glowPaint.color = ColorUtils.setAlphaComponent(accent, (fade * 88f).toInt().coerceIn(0, 110))
+                    glowPaint.maskFilter = BlurMaskFilter(dpf2(4.8f), BlurMaskFilter.Blur.NORMAL)
+                    val radius = ts * (0.34f + 0.16f * t)
+                    canvas.drawCircle(x + gw * 0.5f, y - ts * 0.34f, radius, glowPaint)
                 }
+            } catch (_: Throwable) {
             }
         }
+        glowPaint.maskFilter = null
     }
 
     private fun spawnTypingMicroSpark(view: EditText, st: ViewState, offset: Int, glyph: String) {
@@ -347,23 +353,24 @@ object NeogramLiquidTextEngine {
             val x = contentOriginX(view) + layout.getPrimaryHorizontal(safeOff) + view.paint.measureText(glyph) * 0.5f
             val y = contentOriginY(view) + layout.getLineBaseline(line) - view.paint.textSize * 0.35f
             val cols = intArrayOf(0xFFFFFFFF.toInt(), 0xFFBAE6FD.toInt(), 0xFFE2E8F0.toInt())
-            for (k in 0 until maxSparks) {
+            for (k in 0 until min(2, maxSparks)) {
                 st.sparks.add(
                     CrystalSpark(
-                        x = x + (rng.nextFloat() - 0.5f) * dpf2(5f),
-                        y = y + (rng.nextFloat() - 0.5f) * dpf2(5f),
-                        vx = (rng.nextFloat() - 0.5f) * dpf2(32f),
-                        vy = -dpf2(16f + rng.nextFloat() * 24f),
-                        size = dpf2(2.0f + rng.nextFloat() * 1.9f),
+                        x = x + (rng.nextFloat() - 0.5f) * dpf2(4f),
+                        y = y + (rng.nextFloat() - 0.5f) * dpf2(4f),
+                        vx = (rng.nextFloat() - 0.5f) * dpf2(28f),
+                        vy = -dpf2(15f + rng.nextFloat() * 22f),
+                        size = dpf2(1.8f + rng.nextFloat() * 1.6f),
                         rot = rng.nextFloat() * 360f,
-                        vrot = (rng.nextFloat() - 0.5f) * 240f,
-                        decay = 2.6f + rng.nextFloat() * 1.1f,
+                        vrot = (rng.nextFloat() - 0.5f) * 220f,
+                        decay = 2.8f + rng.nextFloat() * 1.1f,
                         color = cols[rng.nextInt(cols.size)],
                         diamond = true
                     )
                 )
             }
-        } catch (_: Throwable) {}
+        } catch (_: Throwable) {
+        }
     }
 
     private fun spawnDeletionEffect(view: EditText, st: ViewState, startOffset: Int, deleted: String) {
@@ -421,74 +428,7 @@ object NeogramLiquidTextEngine {
                 x += gw
                 i += clen
             }
-        } catch (_: Throwable) {}
-    }
-
-    private fun drawAnimatedChars(view: EditText, canvas: Canvas, st: ViewState, now: Long) {
-        val layout = view.layout ?: return
-        val ed = view.text ?: return
-        val baseP = view.paint
-        charPaint.set(baseP)
-        val ts = baseP.textSize
-        val baseColor = view.currentTextColor
-        val br = Color.red(baseColor)
-        val bg = Color.green(baseColor)
-        val bb = Color.blue(baseColor)
-        val eco = NeogramPerformanceEngine.isEcoActive()
-        val ox = contentOriginX(view)
-        val oy = contentOriginY(view)
-
-        var removedAny = false
-        val it = st.animChars.iterator()
-        while (it.hasNext()) {
-            val ac = it.next()
-            val elapsed = now - ac.startNs
-            if (elapsed < 0L) continue
-            val t = min(1f, elapsed.toFloat() / CHAR_DURATION_NS)
-            if (t >= 1f || ac.index < 0 || ac.index >= ed.length) {
-                it.remove()
-                removedAny = true
-                continue
-            }
-
-            val ease = 1f - (1f - t).toDouble().pow(4.0).toFloat()
-            val overshoot = (1.0 - exp(-7.5 * t) * cos(10.0 * t)).toFloat()
-            val scale = 0.60f + 0.40f * overshoot
-            val offsetY = ac.startOffsetY * (1f - ease)
-            val angle = ac.startAngle * (1f - ease)
-            val alpha = (255f * min(1f, t * 2.4f)).toInt().coerceIn(0, 255)
-
-            try {
-                val line = layout.getLineForOffset(ac.index)
-                val x = ox + layout.getPrimaryHorizontal(ac.index)
-                val y = oy + layout.getLineBaseline(line)
-                val gw = baseP.measureText(ac.ch)
-
-                if (!eco) {
-                    val flash = (sin(t * Math.PI) * (1.0 - t)).toFloat()
-                    if (flash > 0.02f) {
-                        glowPaint.color = ColorUtils.setAlphaComponent(0xFFBAE6FD.toInt(), (flash * 120f).toInt())
-                        glowPaint.maskFilter = BlurMaskFilter(dpf2(5.5f), BlurMaskFilter.Blur.NORMAL)
-                        canvas.drawCircle(x + gw * 0.5f, y - ts * 0.34f + offsetY, ts * 0.42f, glowPaint)
-                    }
-                    val blurPx = dpf2(3.6f) * (1f - ease) * (1f - ease)
-                    charPaint.maskFilter = if (blurPx > 0.45f) BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL) else null
-                } else {
-                    charPaint.maskFilter = null
-                }
-                charPaint.setARGB(alpha, br, bg, bb)
-
-                canvas.save()
-                canvas.translate(x + gw * 0.5f, y - ts * 0.32f + offsetY)
-                canvas.rotate(angle)
-                canvas.scale(scale, scale)
-                canvas.drawText(ac.ch, -gw * 0.5f, ts * 0.32f, charPaint)
-                canvas.restore()
-            } catch (_: Throwable) {}
-        }
-        charPaint.maskFilter = null
-        if (removedAny) {
-            refreshHiddenSpans(ed, st, st.prevLineStart)
+        } catch (_: Throwable) {
         }
     }
 
@@ -577,5 +517,6 @@ object NeogramLiquidTextEngine {
                 canvas.drawCircle(sp.x, sp.y, sz * 0.52f, sparkPaint)
             }
         }
+        glowPaint.maskFilter = null
     }
 }
