@@ -216,6 +216,7 @@ jobs:
           - **Linux Universal:** `Neogram-Desktop-Linux-x64.AppImage`
           EOF
           ls -lh release_assets
+          gh release delete desktop-v1.0-b2 --repo "${{ github.repository }}" --yes || true
           gh release create "$TAG" release_assets/* \
             --repo "${{ github.repository }}" \
             --title "$TITLE" \

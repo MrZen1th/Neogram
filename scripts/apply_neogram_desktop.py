@@ -429,7 +429,22 @@ fn neogram_get_laptop_info() -> String {
             f.write("\n" + rust_commands)
         print("  [OK] lib.rs appended native Rust laptop RAM trimmer & commands")
 
-    # 6d. Replace "Telegram Air" text in tray tooltip if present
+    # 6d. Fix Linux build in upstream tauri/src/tray/badge.rs (set_overlay_icon is Windows-only in Tauri v2!)
+    badge_rs = os.path.join(tt_root, "tauri", "src", "tray", "badge.rs")
+    if os.path.isfile(badge_rs):
+        with open(badge_rs, "r", encoding="utf-8") as f:
+            btxt = f.read()
+        if "set_overlay_icon" in btxt and '#[cfg(target_os = "windows")]' not in btxt:
+            btxt = re.sub(
+                r'([ \t]*)(window\.set_overlay_icon\([^\n]+\);)',
+                r'\1#[cfg(target_os = "windows")]\n\1\2',
+                btxt,
+            )
+            with open(badge_rs, "w", encoding="utf-8") as f:
+                f.write(btxt)
+            print("  [OK] tauri/src/tray/badge.rs gated Windows-only set_overlay_icon for Linux Mint")
+
+    # 6e. Replace "Telegram Air" text in tray tooltip if present
     for root_dir, _, files in os.walk(os.path.join(tt_root, "tauri", "src")):
         for fn in files:
             if fn.endswith(".rs"):
