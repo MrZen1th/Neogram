@@ -65,8 +65,8 @@ def main():
                 shutil.copy2(os.path.join(tauri_icons, "icon.png"), dst_p)
 
     print("=== 2. Writing .env with Telegram API Credentials & Neogram Branding ===")
-    app_id = os.environ.get("NEOGRAM_APP_ID", "34710776")
-    app_hash = os.environ.get("NEOGRAM_APP_HASH", "95246192dbd8a64e3a6242a00119b547")
+    app_id = os.environ.get("NEOGRAM_APP_ID") or "34710776"
+    app_hash = os.environ.get("NEOGRAM_APP_HASH") or "95246192dbd8a64e3a6242a00119b547"
     with open(os.path.join(tt_root, ".env"), "w", encoding="utf-8") as f:
         f.write(
             f"APP_ENV=production\n"

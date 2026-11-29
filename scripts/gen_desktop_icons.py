@@ -46,7 +46,8 @@ def render_desktop_icon(size: int) -> Image.Image:
     fd.line([tip, mid_r], fill=(8, 10, 14, 185), width=w_line)
 
     img = Image.alpha_composite(img, fg)
-    return img.resize((size, size), Image.Resampling.LANCZOS)
+    resampling = getattr(Image, "Resampling", Image)
+    return img.resize((size, size), resampling.LANCZOS)
 
 
 def main():
