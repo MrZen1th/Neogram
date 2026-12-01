@@ -106,6 +106,9 @@ jobs:
 
       - name: Build Neogram Full ARM64 Release APK (OnePlus 12)
         working-directory: upstream
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           chmod +x gradlew
