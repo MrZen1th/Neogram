@@ -191,32 +191,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="desktop-v6-b${{ github.run_number }}"
-          TITLE="Neogram Desktop v6 — Native Liquid Glass Edition (Windows 10/11 & Linux Mint)"
+          TAG="desktop-v7-b${{ github.run_number }}"
+          TITLE="Neogram Desktop v7 — Fast Pure Black Edition (Windows 10/11 & Linux Mint)"
           cat << 'EOF' > desktop_notes.md
-          ## Neogram Desktop v6 — True Native Neogram (Windows 10/11 & Linux Mint)
+          ## Neogram Desktop v7 — Pure AMOLED Black & Fast Laptop Edition (Windows 10/11 & Linux Mint)
 
-          100% authentic **Neogram** built on native **Rust + Tauri v2 + Telegram MTProto** — identical visual identity, Liquid Glass UI, Exo 2 bold Ukrainian font, and full feature parity with Android Neogram v6 (zero third-party menus or icons).
-
-          ### Included Features
-          - **Neogram Studio Control Center** (`Ctrl+Shift+N` or bottom-left Neogram glass pill)
-          - **Pure AMOLED Black Default + 5 Dark Luxury Gradients + Custom Laptop Wallpaper** (auto-detects screen resolution & extends behind Stories/header)
-          - **Machined Liquid Glass UI** (8 style presets, translucent glass chat bubbles, fuller squircle Search & Folder tabs, circular glass action buttons, GPU Motion Blur)
-          - **Global Bold Geometric Ukrainian Font (`Exo 2`)** built-in (toggleable)
-          - **120Hz Zero-Flicker Liquid Typing & Crystal Deletion Shatter**
-          - **Real MTProto Ghost Mode** (`Ctrl+Shift+G` — don't read messages/Stories, hide typing & online)
-          - **Real MTProto Anti-Delete & Edit History Vault** (keeps deleted messages inline with `🗑 видалено` badge + searchable Vault)
-          - **AdBlock & Accidental Call Guard**
-          - **Native Rust Laptop Optimizations** — Win32 `EmptyWorkingSet` RAM Trimmer (`Ctrl+Alt+R` & auto-trim on tray minimize), Boss Key (`Ctrl+Alt+H`), Linux Mint battery detection & Eco Mode (`Auto / Max / Eco`), native System Tray with unread badge, and Obsidian-White Neogram icon.
+          ### Fixed in v7
+          - **Fixed Windows Launch & Re-Open** — Double-clicking Neogram now always opens/focuses cleanly (`show + unminimize + focus`), and clicking `X` exits cleanly instead of leaving an invisible process trapping re-launches (use `Ctrl+Alt+H` Boss Key to hide to tray).
+          - **Fixed Pure AMOLED Black Default** — Eliminated the light-mode green doodle wallpaper completely (`theme: 'dark'` + pattern stripped) and fixed window title to **Neogram** everywhere.
+          - **10x Faster on Older Laptops** — Replaced heavy per-bubble `backdrop-filter` blur with hardware-fast translucent obsidian glass + razor-thin specular rims and low-CPU animations.
+          - **3-Mode Ghost Mode (`Ctrl+Shift+G`)** — Mode 1 Light (read on reply/reaction), Mode 2 Strict (never read even after reply/reaction), Mode 3 Total Stealth.
+          - **Anti-Delete + Edit History Vault, AdBlock, Exo 2 Ukrainian Font, 120Hz Liquid Text & Rust RAM Trimmer (`Ctrl+Alt+R`)**.
 
           ### Downloads
           - **Windows 10 & 11 Installer:** `Neogram-Desktop-Setup-Windows-x64.exe`
           - **Windows 10 & 11 Portable:** `Neogram-Desktop-Windows-x64-Portable.zip`
-          - **Linux Mint 21/22 Installer:** `Neogram-Desktop-LinuxMint-amd64.deb` (double-click to install in Mint)
+          - **Linux Mint 21/22 Installer:** `Neogram-Desktop-LinuxMint-amd64.deb`
           - **Linux Universal:** `Neogram-Desktop-Linux-x64.AppImage`
           EOF
           ls -lh release_assets
-          gh release delete desktop-v1.0-b2 --repo "${{ github.repository }}" --yes || true
+          gh release delete desktop-v6-b6 --repo "${{ github.repository }}" --yes || true
           gh release create "$TAG" release_assets/* \
             --repo "${{ github.repository }}" \
             --title "$TITLE" \

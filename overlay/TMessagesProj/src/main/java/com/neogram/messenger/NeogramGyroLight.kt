@@ -61,9 +61,12 @@ object NeogramGyroLight : SensorEventListener {
         val len = sqrt(tx * tx + ty * ty).coerceAtLeast(0.001f)
         val nx = tx / len
         val ny = ty / len
-        // Low-pass filter for silky 120Hz glass specular motion
-        lightX += (nx - lightX) * 0.14f
-        lightY += (ny - lightY) * 0.14f
+        // Deadband + ultra-smooth low-pass filter so micro hand tremor never flickers rim highlights
+        val dx = nx - lightX
+        val dy = ny - lightY
+        if (dx * dx + dy * dy < 0.0004f) return
+        lightX += dx * 0.07f
+        lightY += dy * 0.07f
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

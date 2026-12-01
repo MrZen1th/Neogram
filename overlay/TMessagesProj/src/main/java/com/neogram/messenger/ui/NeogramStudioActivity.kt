@@ -3,6 +3,10 @@ package com.neogram.messenger.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -25,6 +29,7 @@ import com.neogram.messenger.NeogramFontEngine
 import com.neogram.messenger.NeogramGhostController
 import com.neogram.messenger.NeogramGlassEngine
 import com.neogram.messenger.NeogramHistoryDB
+import com.neogram.messenger.NeogramLocalPremium
 import com.neogram.messenger.NeogramPerformanceEngine
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
@@ -62,10 +67,12 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         LIQUID_TEXT,
         PERF_MODE,
         // 3. Приватність та Супер-Функції
+        LOCAL_NFT_PREMIUM,
         GHOST_MODE,
         GHOST_DETAILS,
         ANTI_DELETE,
         VAULT_VIEW,
+        INSTANT_PUSH,
         CONFIRM_CALL,
         AD_BLOCK,
         // 4. Плагіни та Система
@@ -196,24 +203,47 @@ class NeogramStudioActivity : BasePreferencesActivity() {
 
         // 3. ПРИВАТНІСТЬ ТА СУПЕР-ФУНКЦІЇ
         val stats = NeogramHistoryDB.getStats()
+        val ghostLvl = NeogramConfig.effectiveGhostModeLevel()
+        val ghostShort = when (ghostLvl) {
+            1 -> "1. Легкий"
+            2 -> "2. Суворий"
+            3 -> "3. Повний"
+            else -> "Вимк."
+        }
+        val nftVal = when {
+            NeogramLocalPremium.hasLocalNft() -> NeogramConfig.localNftTitle
+            NeogramConfig.localPremiumEnabled -> "Premium ON"
+            else -> "Вимк."
+        }
+        val batteryExempt = isIgnoringBatteryOptimizations()
         items.add(UItem.asHeader("Приватність та Супер-Функції"))
         items.add(
-            uCheck(
+            uButton(
+                StudioItem.LOCAL_NFT_PREMIUM,
+                "Локальний Premium та NFT-профіль",
+                icon = R.drawable.msg_gift_premium,
+                value = nftVal,
+                subtext = "Справжні NFT Telegram (і нові за посиланням t.me/nft/...) + Premium локально",
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
                 StudioItem.GHOST_MODE,
-                "Режим Привида (Ghost Mode)",
-                NeogramConfig.ghostModeEnabled,
-                subtext = if (NeogramConfig.ghostModeEnabled) "Увімкнено — ти повністю невидимий" else "Не читати чати, анонімні сторіс, прихований онлайн і набір",
+                "Режим Привида (3 режими)",
                 icon = R.drawable.msg_secret,
+                value = ghostShort,
+                subtext = "1. До відповіді/реакції · 2. Не читати взагалі · 3. Абсолютний невидимка",
                 searchable = false
             )
         )
         items.add(
             uButton(
                 StudioItem.GHOST_DETAILS,
-                "Параметри Привида",
+                "Деталі Режиму Привида",
                 icon = R.drawable.msg_secret,
-                value = if (NeogramConfig.ghostModeEnabled) "ON" else "OFF",
-                subtext = "Детальний вибір, що саме приховувати",
+                value = if (ghostLvl > 0) "ON" else "OFF",
+                subtext = "Опис усіх 3 режимів і примусовий offline",
                 searchable = false
             )
         )
@@ -222,7 +252,7 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 StudioItem.ANTI_DELETE,
                 "Антивидалення та Історія редагувань",
                 NeogramConfig.antiDeleteEnabled,
-                subtext = "Зберігає видалені соо, редагування та дозволяє скріншоти/пересилку",
+                subtext = "100% збереження видалених соо з міткою 🗑 (свої видалення працюють!)",
                 icon = R.drawable.msg_delete,
                 searchable = false
             )
@@ -234,6 +264,16 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 icon = R.drawable.msg_archive,
                 value = "${stats.first} соо · ${stats.second} ред.",
                 subtext = "Перегляд збережених повідомлень і стиль мітки",
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
+                StudioItem.INSTANT_PUSH,
+                "Миттєві сповіщення (Фон без обмежень)",
+                icon = R.drawable.msg_notifications,
+                value = if (batteryExempt) "Активно ✓" else "Увімкнути",
+                subtext = "Прямий фоновий сокет Telegram — повідомлення приходять миттєво без затримок",
                 searchable = false
             )
         )
@@ -344,16 +384,22 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                     parentLayout?.rebuildFragments(0)
                 }
             }
+            StudioItem.LOCAL_NFT_PREMIUM -> presentFragment(NeogramNftProfileActivity())
             StudioItem.GHOST_MODE -> {
-                val enabled = NeogramGhostController.toggleGhostMode(currentAccount)
-                item.setChecked(enabled)
-                heroBanner.refresh()
-                listView.adapter?.update(true)
-                BulletinFactory.of(this).createSimpleBulletin(
-                    R.raw.info,
-                    if (enabled) "Режим Привида увімкнено" else "Режим Привида вимкнено",
-                    if (enabled) "Ти повністю невидимий у чатах та сторіс" else "Звичайний режим активності"
-                ).show()
+                showListDialog(
+                    item,
+                    NeogramGhostController.GHOST_MODE_NAMES,
+                    "Режим Привида (3 режими)",
+                    NeogramConfig.effectiveGhostModeLevel()
+                ) { idx ->
+                    NeogramGhostController.setGhostModeLevel(currentAccount, idx)
+                    heroBanner.refresh()
+                    listView.adapter?.update(true)
+                    BulletinFactory.of(this).createSimpleBulletin(
+                        R.raw.done,
+                        NeogramGhostController.GHOST_MODE_NAMES[idx]
+                    ).show()
+                }
             }
             StudioItem.GHOST_DETAILS -> presentFragment(NeogramGhostActivity())
             StudioItem.ANTI_DELETE -> {
@@ -363,6 +409,7 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 }
             }
             StudioItem.VAULT_VIEW -> presentFragment(NeogramVaultActivity())
+            StudioItem.INSTANT_PUSH -> requestIgnoreBatteryOptimizations()
             StudioItem.CONFIRM_CALL -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.confirmBeforeCall = it }
             StudioItem.AD_BLOCK -> {
                 toggleBooleanSettingAndRefresh(item) {
@@ -385,6 +432,42 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                     }
                     .setNegativeButton("Скасувати", null)
                     .show()
+            }
+        }
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        return try {
+            val ctx = context ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+            } else true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun requestIgnoreBatteryOptimizations() {
+        NeogramGlassEngine.ensureDirectPushConnection()
+        val ctx = context ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !isIgnoringBatteryOptimizations()) {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:${ctx.packageName}")
+                }
+                startActivityForResult(intent, 9413)
+            } else {
+                BulletinFactory.of(this).createSimpleBulletin(
+                    R.raw.done,
+                    "Миттєві сповіщення вже активні",
+                    "Прямий фоновий сокет Telegram працює без обмежень"
+                ).show()
+            }
+        } catch (_: Throwable) {
+            try {
+                startActivityForResult(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), 9413)
+            } catch (_: Throwable) {
             }
         }
     }

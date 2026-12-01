@@ -4,12 +4,20 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.FileLog
+import org.telegram.messenger.MessagesController
+import org.telegram.messenger.NotificationCenter
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 /**
- * Neogram Anti-Delete & Message Edit History Vault (SQLite + O(1) 120Hz memory cache).
+ * Neogram v7 Bulletproof Anti-Delete & Message Edit History Vault:
+ *  - Distinguishes YOUR own manual deletions (including re-deleting already-deleted 🗑 messages!)
+ *    from REMOTE deletions by other people!
+ *  - Normalizes dialogId / -dialogId for DMs, Groups, and Channels so 🗑 badge ALWAYS shows reliably.
+ *  - Triggers live UI refresh so the 🗑 badge appears instantly in open chats.
  */
 object NeogramHistoryDB {
 
@@ -61,15 +69,17 @@ object NeogramHistoryDB {
     @Volatile
     private var helper: DbHelper? = null
 
-    // Fast O(1) caches for zero-jank 120Hz ChatMessageCell rendering
     private val deletedKeys = ConcurrentHashMap<String, Boolean>()
     private val editCountCache = ConcurrentHashMap<String, Int>()
+    // Short-lived allowlist for YOUR manual Delete clicks (so you can ALWAYS delete any message, including 🗑 ones!)
+    private val userAllowedDeletes = ConcurrentHashMap<String, Long>()
 
     @Volatile
     private var cacheLoaded = false
 
     private fun key(account: Int, dialogId: Long, msgId: Int): String = "$account:$dialogId:$msgId"
     private fun msgOnlyKey(account: Int, msgId: Int): String = "$account:*:$msgId"
+    private fun allowKey(account: Int, msgId: Int): String = "$account:$msgId"
 
     private fun getHelper(): DbHelper {
         var h = helper
@@ -97,10 +107,7 @@ object NeogramHistoryDB {
                         val acc = c.getInt(0)
                         val did = c.getLong(1)
                         val mid = c.getInt(2)
-                        deletedKeys[key(acc, did, mid)] = true
-                        if (did == 0L) {
-                            deletedKeys[msgOnlyKey(acc, mid)] = true
-                        }
+                        putKeyVariants(acc, did, mid)
                     }
                 }
                 db.rawQuery(
@@ -118,13 +125,77 @@ object NeogramHistoryDB {
         }
     }
 
+    private fun putKeyVariants(account: Int, dialogId: Long, msgId: Int) {
+        deletedKeys[key(account, dialogId, msgId)] = true
+        if (dialogId != 0L) {
+            deletedKeys[key(account, -dialogId, msgId)] = true
+        } else {
+            deletedKeys[msgOnlyKey(account, msgId)] = true
+        }
+    }
+
+    private fun removeKeyVariants(account: Int, dialogId: Long, msgId: Int) {
+        deletedKeys.remove(key(account, dialogId, msgId))
+        if (dialogId != 0L) {
+            deletedKeys.remove(key(account, -dialogId, msgId))
+        }
+        deletedKeys.remove(msgOnlyKey(account, msgId))
+    }
+
+    /**
+     * Called when YOU explicitly tap Delete in MessagesController.deleteMessages(...).
+     * Lets your manual deletion go through cleanly — even on messages already marked 🗑 видалено!
+     */
+    @JvmStatic
+    fun allowUserDelete(account: Int, dialogId: Long, msgIds: List<Int>?) {
+        if (msgIds == null || msgIds.isEmpty()) return
+        val expires = System.currentTimeMillis() + 12_000L
+        for (mid in msgIds) {
+            userAllowedDeletes[allowKey(account, mid)] = expires
+        }
+    }
+
+    /**
+     * Returns true if this deletion batch was initiated by the USER (not a remote sender).
+     * Also permanently removes those records from NeogramHistoryDB so they are genuinely deleted.
+     */
+    @JvmStatic
+    fun consumeUserAllowedDelete(account: Int, dialogId: Long, msgIds: List<Int>?): Boolean {
+        if (msgIds == null || msgIds.isEmpty()) return false
+        val now = System.currentTimeMillis()
+        var anyAllowed = false
+        for (mid in msgIds) {
+            val exp = userAllowedDeletes[allowKey(account, mid)]
+            if (exp != null && now < exp) {
+                anyAllowed = true
+                userAllowedDeletes.remove(allowKey(account, mid))
+            }
+        }
+        if (!anyAllowed) return false
+
+        // Clean up from local vault & memory cache so user's manual delete is permanent
+        try {
+            val db = getHelper().writableDatabase
+            val absDid = abs(dialogId)
+            for (mid in msgIds) {
+                removeKeyVariants(account, dialogId, mid)
+                db.delete(
+                    "deleted_messages",
+                    "account=? AND msg_id=? AND (dialog_id=? OR dialog_id=? OR dialog_id=0)",
+                    arrayOf(account.toString(), mid.toString(), absDid.toString(), (-absDid).toString())
+                )
+            }
+        } catch (t: Throwable) {
+            FileLog.e("NeogramHistoryDB.consumeUserAllowedDelete", t)
+        }
+        return true
+    }
+
     @JvmStatic
     fun markDeleted(account: Int, dialogId: Long, msgId: Int, textPreview: String?) {
         if (msgId <= 0) return
-        deletedKeys[key(account, dialogId, msgId)] = true
-        if (dialogId == 0L) {
-            deletedKeys[msgOnlyKey(account, msgId)] = true
-        }
+        if (!cacheLoaded) warmCache()
+        putKeyVariants(account, dialogId, msgId)
         try {
             val cv = ContentValues().apply {
                 put("account", account)
@@ -144,6 +215,7 @@ object NeogramHistoryDB {
     @JvmStatic
     fun markDeletedBatch(account: Int, dialogId: Long, msgIds: List<Int>?) {
         if (msgIds == null || msgIds.isEmpty()) return
+        if (!cacheLoaded) warmCache()
         val now = System.currentTimeMillis()
         try {
             val db = getHelper().writableDatabase
@@ -151,10 +223,7 @@ object NeogramHistoryDB {
             try {
                 for (mid in msgIds) {
                     if (mid <= 0) continue
-                    deletedKeys[key(account, dialogId, mid)] = true
-                    if (dialogId == 0L) {
-                        deletedKeys[msgOnlyKey(account, mid)] = true
-                    }
+                    putKeyVariants(account, dialogId, mid)
                     val cv = ContentValues().apply {
                         put("account", account)
                         put("dialog_id", dialogId)
@@ -173,11 +242,26 @@ object NeogramHistoryDB {
         }
     }
 
+    /**
+     * Instantly refreshes open chat & dialog list cells so the 🗑 badge appears live with zero delay.
+     */
+    @JvmStatic
+    fun notifyDeletedUiRefresh(account: Int) {
+        try {
+            AndroidUtilities.runOnUIThread {
+                NotificationCenter.getInstance(account)
+                    .postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     @JvmStatic
     fun isDeleted(account: Int, dialogId: Long, msgId: Int): Boolean {
         if (!NeogramConfig.antiDeleteEnabled || !NeogramConfig.antiDeleteShowBadge) return false
         if (!cacheLoaded) warmCache()
         return deletedKeys.containsKey(key(account, dialogId, msgId)) ||
+            (dialogId != 0L && deletedKeys.containsKey(key(account, -dialogId, msgId))) ||
             deletedKeys.containsKey(msgOnlyKey(account, msgId))
     }
 

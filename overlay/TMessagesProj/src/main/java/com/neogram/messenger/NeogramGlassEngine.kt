@@ -45,7 +45,11 @@ import com.exteragram.messenger.showIdAndDc
 import com.exteragram.messenger.transitionAnimation
 import com.exteragram.messenger.uploadSpeedBoost
 import org.telegram.messenger.AndroidUtilities
+import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.FileLog
+import org.telegram.messenger.MessagesController
+import org.telegram.messenger.UserConfig
+import org.telegram.tgnet.ConnectionsManager
 import org.telegram.ui.ActionBar.Theme
 
 /**
@@ -115,20 +119,50 @@ object NeogramGlassEngine {
             uploadSpeedBoost = true
             showIdAndDc = 1
             customSavePath = "Neogram"
-            // Sync Neogram v5 defaults: Pure Black default (0), Machined Crystal Glass (zero plastic gradient!),
-            // Cinematic Transition Motion Blur, Pixel-exact 120Hz Liquid Text & Auto Performance Optimization
+            // Sync Neogram v7 defaults: Pure Black default (0), Zero-Shimmer Optical Glass,
+            // Direct Background Push Socket, Cinematic Motion Blur & Auto Performance Optimization
             NeogramConfig.backdropTheme = 0
             NeogramConfig.glassOpacity = 0.34f
-            NeogramConfig.glassRefraction = 0.92f
-            NeogramConfig.glassChromatic = 0.55f
+            NeogramConfig.glassRefraction = 0.85f
+            NeogramConfig.glassChromatic = 0.0f
             NeogramConfig.glassRimGlow = 0.85f
             NeogramConfig.glassBubbleAlpha = 0.62f
             NeogramConfig.liquidTextAnim = true
             NeogramConfig.transitionMotionBlur = true
             NeogramConfig.performanceMode = NeogramPerformanceEngine.MODE_AUTO
             NeogramConfig.initializedDefaults = true
+            ensureDirectPushConnection()
         } catch (t: Throwable) {
             FileLog.e("NeogramGlassEngine.applyFirstBootDefaults", t)
+        }
+    }
+
+    /**
+     * Enables Telegram's native direct persistent MTProto push socket (NotificationsService + pushConnection)
+     * so messages arrive instantly even without Firebase FCM & background deletions are captured 100%!
+     */
+    @JvmStatic
+    fun ensureDirectPushConnection() {
+        try {
+            val globalNotif = MessagesController.getGlobalNotificationsSettings()
+            if (!globalNotif.getBoolean("pushService", false) || !globalNotif.getBoolean("pushConnection", false)) {
+                globalNotif.edit()
+                    .putBoolean("pushService", true)
+                    .putBoolean("pushConnection", true)
+                    .apply()
+            }
+            for (acc in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
+                val mainPrefs = MessagesController.getMainSettings(acc)
+                if (!mainPrefs.getBoolean("keepAliveService", false)) {
+                    mainPrefs.edit().putBoolean("keepAliveService", true).apply()
+                }
+                if (UserConfig.getInstance(acc).isClientActivated) {
+                    ConnectionsManager.getInstance(acc).setPushConnectionEnabled(true)
+                }
+            }
+            ApplicationLoader.startPushService()
+        } catch (t: Throwable) {
+            FileLog.e("NeogramGlassEngine.ensureDirectPushConnection", t)
         }
     }
 

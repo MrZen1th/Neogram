@@ -97,8 +97,9 @@ def main():
 
     print("=== 4. Patching Real MTProto Ghost Mode & AdBlock in client.ts ===")
     ghost_helper = """
-// --- Neogram Desktop Real MTProto Ghost Mode & AdBlock Engine ---
+// --- Neogram Desktop v7 Real MTProto 3-Mode Ghost Mode & AdBlock Engine ---
 const neogramWorkerCfg = {
+  ghostModeLevel: 0,
   ghostMode: false,
   ghostHideRead: true,
   ghostHideStories: true,
@@ -106,6 +107,7 @@ const neogramWorkerCfg = {
   ghostHideOnline: true,
   adBlock: true,
 };
+const neogramAllowReadOnce = new Map<string, number>();
 try {
   if (typeof BroadcastChannel !== 'undefined') {
     const neoBc = new BroadcastChannel('neogram_config');
@@ -118,29 +120,36 @@ try {
   }
 } catch {}
 
+function neogramPeerKey(req: any): string {
+  const p = req?.peer || req?.channel;
+  if (!p) return '';
+  return String(p.userId || p.chatId || p.channelId || '');
+}
+
 function neogramShouldBlockRequest(request: any): boolean {
   const cls = String(request?.className || '');
   if (neogramWorkerCfg.adBlock && (cls === 'channels.GetSponsoredMessages' || cls === 'messages.GetSponsoredMessages')) {
     return true;
   }
-  if (!neogramWorkerCfg.ghostMode) return false;
-  if (neogramWorkerCfg.ghostHideRead && (
-    cls === 'messages.ReadHistory'
-    || cls === 'channels.ReadHistory'
-    || cls === 'messages.ReadMessageContents'
-    || cls === 'messages.ReadDiscussion'
-  )) {
+  const lvl = Number(neogramWorkerCfg.ghostModeLevel || (neogramWorkerCfg.ghostMode ? 3 : 0));
+  if (lvl === 0) return false;
+  if (cls === 'messages.SendMessage' || cls === 'messages.SendMedia' || cls === 'messages.SendMultiMedia' || cls === 'messages.SendReaction') {
+    if (lvl === 1) {
+      const pk = neogramPeerKey(request);
+      if (pk) neogramAllowReadOnce.set(pk, Date.now() + 8000);
+    }
+    return false;
+  }
+  if (cls === 'messages.ReadHistory' || cls === 'channels.ReadHistory' || cls === 'messages.ReadMessageContents' || cls === 'messages.ReadDiscussion') {
+    if (lvl === 1) {
+      const pk = neogramPeerKey(request);
+      if (pk && (neogramAllowReadOnce.get(pk) || 0) > Date.now()) return false;
+    }
     return true;
   }
-  if (neogramWorkerCfg.ghostHideStories && cls === 'stories.ReadStories') {
-    return true;
-  }
-  if (neogramWorkerCfg.ghostHideTyping && cls === 'messages.SetTyping') {
-    return true;
-  }
-  if (neogramWorkerCfg.ghostHideOnline && cls === 'account.UpdateStatus' && !request?.offline) {
-    return true;
-  }
+  if ((lvl >= 2 || neogramWorkerCfg.ghostHideStories) && cls === 'stories.ReadStories') return true;
+  if ((lvl >= 2 || neogramWorkerCfg.ghostHideTyping) && cls === 'messages.SetTyping') return true;
+  if ((lvl === 3 || neogramWorkerCfg.ghostHideOnline) && cls === 'account.UpdateStatus' && !request?.offline) return true;
   return false;
 }
 // --- End Neogram MTProto Engine ---
@@ -242,6 +251,32 @@ export async function invokeRequest<T extends GramJs.AnyRequest>("""
         label="messages.ts Anti-Delete preservation + inline badge + Vault",
     )
 
+    print("=== 5b. Force Pure Dark Theme & Fast Low-CPU Animations in initialState.ts ===")
+    patch_once(
+        tt_root,
+        "src/global/initialState.ts",
+        "    theme: 'light',",
+        "    theme: 'dark',",
+        required=False,
+        label="initialState.ts default theme = dark (eliminates green doodle wallpaper!)",
+    )
+    patch_once(
+        tt_root,
+        "src/global/initialState.ts",
+        "    shouldUseSystemTheme: true,",
+        "    shouldUseSystemTheme: false,",
+        required=False,
+        label="initialState.ts disable light system theme override",
+    )
+    patch_once(
+        tt_root,
+        "src/global/initialState.ts",
+        "    animationLevel: PREFERS_REDUCED_MOTION ? ANIMATION_LEVEL_MIN : ANIMATION_LEVEL_DEFAULT,",
+        "    animationLevel: ANIMATION_LEVEL_MIN,",
+        required=False,
+        label="initialState.ts low-CPU fast laptop animations by default",
+    )
+
     print("=== 6. Patching Rust Tauri v2 Config, Cargo.toml & Laptop RAM/Power Engine ===")
     # 6a. tauri/tauri.conf.json
     tconf_path = os.path.join(tt_root, "tauri", "tauri.conf.json")
@@ -279,7 +314,7 @@ export async function invokeRequest<T extends GramJs.AnyRequest>("""
         f.write(cargo)
     print("  [OK] tauri/Cargo.toml updated")
 
-    # 6c. tauri/src/lib.rs — load bundled ../dist (index.html), Neogram window title, native RAM Trimmer & Laptop Info!
+    # 6c. tauri/src/lib.rs — load bundled ../dist (index.html), Neogram window title, fix tray focus, native RAM Trimmer!
     patch_once(
         tt_root,
         "tauri/src/lib.rs",
@@ -291,15 +326,52 @@ export async function invokeRequest<T extends GramJs.AnyRequest>("""
     patch_once(
         tt_root,
         "tauri/src/lib.rs",
-        "        #[cfg(not(target_os = \"macos\"))]\n"
-        "        window.hide().unwrap_or_default();\n"
-        "        api.prevent_close();",
-        "        #[cfg(not(target_os = \"macos\"))]\n"
-        "        window.hide().unwrap_or_default();\n"
-        "        neogram_trim_ram_internal();\n"
-        "        api.prevent_close();",
+        "        let window = active_windows.values().next().unwrap();\n"
+        "        window.set_focus().unwrap_or_default();",
+        "        let window = active_windows.values().next().unwrap();\n"
+        "        window.show().unwrap_or_default();\n"
+        "        window.unminimize().unwrap_or_default();\n"
+        "        window.set_focus().unwrap_or_default();",
         required=True,
-        label="lib.rs auto-trim laptop RAM when minimizing to tray",
+        label="lib.rs single_instance ALWAYS show + unminimize + focus hidden window!",
+    )
+    patch_once(
+        tt_root,
+        "tauri/src/lib.rs",
+        "fn set_window_title(window: tauri::WebviewWindow, title: String) {\n"
+        "  if let Ok(mut states) = WINDOW_STATES.lock() {\n"
+        "    if let Some(state) = states.get_mut(window.label()) {\n"
+        "      state.title = title.clone();\n"
+        "      if !state.is_overlay {\n"
+        "        window.set_title(&title).unwrap_or_default();\n"
+        "      }\n"
+        "    }\n"
+        "  }\n"
+        "}",
+        "fn set_window_title(window: tauri::WebviewWindow, title: String) {\n"
+        "  let clean = title.replace(\"Telegram Air\", \"Neogram\").replace(\"Telegram Web\", \"Neogram\");\n"
+        "  if let Ok(mut states) = WINDOW_STATES.lock() {\n"
+        "    if let Some(state) = states.get_mut(window.label()) {\n"
+        "      state.title = clean.clone();\n"
+        "      if !state.is_overlay {\n"
+        "        window.set_title(&clean).unwrap_or_default();\n"
+        "      }\n"
+        "    }\n"
+        "  }\n"
+        "}",
+        required=True,
+        label="lib.rs enforce Neogram window title (never Telegram Air!)",
+    )
+    patch_once(
+        tt_root,
+        "tauri/src/lib.rs",
+        "        #[cfg(not(target_os = \"macos\"))]\n"
+        "        window.hide().unwrap_or_default();\n"
+        "        api.prevent_close();",
+        "        #[cfg(not(target_os = \"macos\"))]\n"
+        "        { neogram_trim_ram_internal(); window.app_handle().exit(0); }",
+        required=True,
+        label="lib.rs Close X exits cleanly on Windows/Linux (Boss Key Ctrl+Alt+H hides to tray!)",
     )
     patch_once(
         tt_root,

@@ -136,22 +136,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v13.2.2-v6-b${{ github.run_number }}"
-          TITLE="Neogram v6 — Android + Desktop Suite (Core 13.2.2)"
+          TAG="v13.2.2-v7-b${{ github.run_number }}"
+          TITLE="Neogram v7 — Android Flagship Edition (Core 13.2.2)"
           cat << 'EOF' > release_notes.md
-          ## Neogram v6 — Core 13.2.2 (Android ARM64)
+          ## Neogram v7 — Core 13.2.2 (Android ARM64)
 
-          ### Highlights in v6
-          - **Zero-Flicker 120Hz Liquid Text & Cursor** — Eliminated `Spannable` redraw flicker while typing; kept smooth 120Hz optical arrival bloom, pixel-exact spring mercury cursor, and Ghost-Glyph deletion shatter.
-          - **Global Bold Geometric Ukrainian Font (`Exo 2`)** — Crisp, slightly squared, noticeably bolder typography with full Ukrainian Cyrillic (`І, Ї, Є, Ґ`) across chats, folders, search, and settings (toggleable in Neogram Studio).
-          - **Fuller Rectangular-Squircle Top Liquid Glass** — Taller, wider Search bar (`52dp`) and Folder bar (`44dp` inner, `15dp` squircle corners) balanced with the floating bottom dock.
-          - **Obsidian-White Adaptive App Icon** — Pure jet-black `#06070A` background with high-contrast pure white sculpted crystal paper-plane and full Android 13+ `<monochrome>` adaptive icon support.
-          - **Pure AMOLED Black Default, 5 Dark Gradients & Custom Gallery Wallpapers** — Automatic screen resolution check, smart center-crop, and full-screen coverage behind Stories.
-          - **GPU Motion Blur, Swipe Anywhere on Bottom Dock, Adaptive Performance Engine & Full Python `.plugin` SDK**.
+          ### Fixed & Added in v7
+          - **Instant Background Push Socket** — Auto-enables Telegram's direct persistent background push connection (`pushService` + `pushConnection` + `keepAliveService`) plus 1-tap battery optimization exemption in Neogram Studio so messages arrive instantly with zero delay and background deletions are captured reliably.
+          - **Bulletproof Anti-Delete (100% Fixed)** — You can now permanently delete already-deleted (`🗑`) messages yourself; remote deletions by others stay live in open chats and display the `🗑` badge instantaneously across DMs, groups, and channels.
+          - **3-Mode Ghost Mode (MTProto-Enforced)** — Mode 1 *Light* (read on reply/reaction), Mode 2 *Strict* (never mark read even after replying or reacting), Mode 3 *Total Stealth* (100% invisible across all interactions with double-tap offline enforcement).
+          - **Local Telegram Premium & Real Telegram NFT Collectibles** — Equip any real official Telegram NFT (20 curated collections + live `t.me/nft/...` link importer supporting all current and future NFTs!) with authentic animated models, radial profile gradients, and official patterns locally on your profile.
+          - **Zero-Shimmer Liquid Glass** — 4-tap bilinear anti-aliased optical sampling in AGSL shaders + gyro deadband smoothing eliminates slow-scroll flickering and color shift.
+          - **Exo 2 Bold Geometric Ukrainian Font, Pure AMOLED Black Default, Motion Blur & Python `.plugin` SDK**.
 
           ### Installation
           Download **`Neogram-13.2.2-full-arm64.apk`** from **Assets** below (Android 9+, `arm64-v8a`). Installs side-by-side with official Telegram (`com.neogram.messenger`).
-          For Windows 10/11 and Linux Mint, see the **Neogram Desktop** release assets.
           EOF
           gh release create "$TAG" out/Neogram-13.2.2-full-arm64.apk \
             --repo "${{ github.repository }}" \

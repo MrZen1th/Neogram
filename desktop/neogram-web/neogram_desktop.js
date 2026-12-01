@@ -39,17 +39,24 @@
 
   const BADGE_STYLES = ['🗑 видалено', 'deleted', '👻 стерто', '✦ збережено', '🗑'];
   const PERF_MODES = ['Авто (Розумна оптимізація)', 'Максимум (120Hz)', 'Еко (Для слабких ноутбуків)'];
+  const GHOST_MODES = [
+    'Вимкнено (Звичайний)',
+    '1. Легкий (До відповіді / реакції)',
+    '2. Суворий (Не читати навіть після відповіді)',
+    '3. Абсолютний Привид (Повна невидимість)',
+  ];
 
   const DEFAULT_CONFIG = {
     liquidGlass: true,
     glassPreset: 0,
     backdropTheme: 0, // Pure AMOLED Black by default!
     customFont: true, // Exo 2 bold geometric Ukrainian font!
-    motionBlur: true,
+    motionBlur: false, // Zero-lag by default on laptops (can toggle ON on strong PCs!)
     glassBubbles: true,
-    glassOpacity: 62,
+    glassOpacity: 82,
     liquidText: true,
     perfMode: 0, // 0=Auto, 1=Max, 2=Eco
+    ghostModeLevel: 0, // 0=Off, 1=Light, 2=Strict, 3=Total
     ghostMode: false,
     ghostHideRead: true,
     ghostHideStories: true,
@@ -86,8 +93,10 @@
   const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('neogram_config') : null;
 
   function syncWorkerConfig() {
+    const lvl = typeof cfg.ghostModeLevel === 'number' ? cfg.ghostModeLevel : (cfg.ghostMode ? 3 : 0);
     const payload = {
-      ghostMode: cfg.ghostMode,
+      ghostModeLevel: lvl,
+      ghostMode: lvl > 0,
       ghostHideRead: cfg.ghostHideRead,
       ghostHideStories: cfg.ghostHideStories,
       ghostHideTyping: cfg.ghostHideTyping,
@@ -438,9 +447,11 @@
   }
 
   function toggleGhostMode() {
-    cfg.ghostMode = !cfg.ghostMode;
+    const cur = typeof cfg.ghostModeLevel === 'number' ? cfg.ghostModeLevel : (cfg.ghostMode ? 3 : 0);
+    cfg.ghostModeLevel = cur === 0 ? 3 : 0;
+    cfg.ghostMode = cfg.ghostModeLevel > 0;
     saveConfig();
-    showToast(cfg.ghostMode ? 'Режим Привида увімкнено — ти невидимий' : 'Режим Привида вимкнено');
+    showToast(cfg.ghostMode ? GHOST_MODES[cfg.ghostModeLevel] : 'Режим Привида вимкнено');
     if (document.getElementById('neogram-studio-backdrop')?.classList.contains('open')) {
       renderStudioContent();
     }
@@ -558,10 +569,12 @@
       <div class="neo-card">
         <div class="neo-row">
           <div class="neo-row-info">
-            <div class="neo-row-title">Режим Привида (Ghost Mode)</div>
-            <div class="neo-row-sub">Повна невидимість у чатах і Stories (швидко: <b>Ctrl+Shift+G</b>)</div>
+            <div class="neo-row-title">Режим Привида (3 режими)</div>
+            <div class="neo-row-sub">1. До відповіді/реакції · 2. Не читати взагалі · 3. Абсолютний невидимка (<b>Ctrl+Shift+G</b>)</div>
           </div>
-          <label class="neo-switch"><input type="checkbox" id="neo-ghost" ${cfg.ghostMode ? 'checked' : ''}><span class="neo-slider"></span></label>
+          <select class="neo-select" id="neo-ghost-level">
+            ${GHOST_MODES.map((n, i) => `<option value="${i}" ${(cfg.ghostModeLevel || 0) === i ? 'selected' : ''}>${n}</option>`).join('')}
+          </select>
         </div>
         <div class="neo-row">
           <div class="neo-row-info">
@@ -693,7 +706,12 @@
       await tauriInvoke('neogram_trim_ram');
       showToast('ОЗП оптимізовано!');
     };
-    panel.querySelector('#neo-ghost').onchange = (e) => { cfg.ghostMode = e.target.checked; saveConfig(); renderStudioContent(); };
+    panel.querySelector('#neo-ghost-level').onchange = (e) => {
+      cfg.ghostModeLevel = Number(e.target.value);
+      cfg.ghostMode = cfg.ghostModeLevel > 0;
+      saveConfig();
+      renderStudioContent();
+    };
     panel.querySelector('#neo-g-read').onchange = (e) => { cfg.ghostHideRead = e.target.checked; saveConfig(); };
     panel.querySelector('#neo-g-stories').onchange = (e) => { cfg.ghostHideStories = e.target.checked; saveConfig(); };
     panel.querySelector('#neo-g-typing').onchange = (e) => { cfg.ghostHideTyping = e.target.checked; saveConfig(); };
@@ -745,9 +763,16 @@
     }
   });
 
-  // Boot immediately
+  // Boot immediately + enforce dark Pure AMOLED theme even if React tries to flip light mode
   applyVisualConfig();
   syncWorkerConfig();
+  try {
+    new MutationObserver(() => {
+      if (!document.documentElement.classList.contains('theme-dark')) {
+        document.documentElement.classList.add('theme-dark', 'neo-active');
+      }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  } catch {}
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', buildStudioUI);
   } else {

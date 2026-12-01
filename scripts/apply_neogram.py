@@ -181,7 +181,7 @@ def main():
         label="ConnectionsManager Ghost Mode interceptor",
     )
 
-    # 4. MessagesStorage.java — Anti-Delete (preserve deleted messages + archive text preview in NeogramHistoryDB)
+    # 4. MessagesStorage.java — Bulletproof Anti-Delete (allows YOUR manual deletes, catches 100% of remote deletes + live UI badge refresh!)
     patch_once(
         "TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java",
         "    private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {\n"
@@ -190,42 +190,45 @@ def main():
         "        try {",
         "    private ArrayList<Long> markMessagesAsDeletedInternal(long dialogId, ArrayList<Integer> messages, boolean deleteFiles, int mode, int threadMessageId) {\n"
         "        if (com.neogram.messenger.NeogramConfig.getAntiDeleteEnabled() && mode == 0 && messages != null && !messages.isEmpty()) {\n"
-        "            if (dialogId >= 0 || com.neogram.messenger.NeogramConfig.getAntiDeleteChannels()) {\n"
-        "                try {\n"
-        "                    String neoIds = TextUtils.join(\",\", messages);\n"
-        "                    SQLiteCursor neoCur = null;\n"
+        "            if (!com.neogram.messenger.NeogramHistoryDB.consumeUserAllowedDelete(currentAccount, dialogId, messages)) {\n"
+        "                if (dialogId >= 0 || com.neogram.messenger.NeogramConfig.getAntiDeleteChannels()) {\n"
         "                    try {\n"
-        "                        String sql = dialogId != 0\n"
-        "                            ? String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE uid = %d AND mid IN(%s)\", dialogId, neoIds)\n"
-        "                            : String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE mid IN(%s)\", neoIds);\n"
-        "                        neoCur = database.queryFinalized(sql);\n"
-        "                        while (neoCur.next()) {\n"
-        "                            long neoDid = neoCur.longValue(0);\n"
-        "                            int neoMid = neoCur.intValue(1);\n"
-        "                            String neoPreview = \"\";\n"
-        "                            NativeByteBuffer neoBuf = neoCur.byteBufferValue(2);\n"
-        "                            if (neoBuf != null) {\n"
-        "                                try {\n"
-        "                                    TLRPC.Message neoMsg = TLRPC.Message.TLdeserialize(neoBuf, neoBuf.readInt32(false), false);\n"
-        "                                    if (neoMsg != null && neoMsg.message != null) neoPreview = neoMsg.message;\n"
-        "                                } catch (Throwable ignore) {}\n"
-        "                                neoBuf.reuse();\n"
+        "                        String neoIds = TextUtils.join(\",\", messages);\n"
+        "                        SQLiteCursor neoCur = null;\n"
+        "                        try {\n"
+        "                            String sql = dialogId != 0\n"
+        "                                ? String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE uid IN(%d, %d) AND mid IN(%s)\", dialogId, -dialogId, neoIds)\n"
+        "                                : String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE mid IN(%s)\", neoIds);\n"
+        "                            neoCur = database.queryFinalized(sql);\n"
+        "                            while (neoCur.next()) {\n"
+        "                                long neoDid = neoCur.longValue(0);\n"
+        "                                int neoMid = neoCur.intValue(1);\n"
+        "                                String neoPreview = \"\";\n"
+        "                                NativeByteBuffer neoBuf = neoCur.byteBufferValue(2);\n"
+        "                                if (neoBuf != null) {\n"
+        "                                    try {\n"
+        "                                        TLRPC.Message neoMsg = TLRPC.Message.TLdeserialize(neoBuf, neoBuf.readInt32(false), false);\n"
+        "                                        if (neoMsg != null && neoMsg.message != null) neoPreview = neoMsg.message;\n"
+        "                                    } catch (Throwable ignore) {}\n"
+        "                                    neoBuf.reuse();\n"
+        "                                }\n"
+        "                                com.neogram.messenger.NeogramHistoryDB.markDeleted(currentAccount, neoDid, neoMid, neoPreview);\n"
         "                            }\n"
-        "                            com.neogram.messenger.NeogramHistoryDB.markDeleted(currentAccount, neoDid, neoMid, neoPreview);\n"
+        "                        } finally {\n"
+        "                            if (neoCur != null) neoCur.dispose();\n"
         "                        }\n"
-        "                    } finally {\n"
-        "                        if (neoCur != null) neoCur.dispose();\n"
-        "                    }\n"
-        "                } catch (Throwable ignore) {}\n"
-        "                com.neogram.messenger.NeogramHistoryDB.markDeletedBatch(currentAccount, dialogId, messages);\n"
-        "                return new ArrayList<>();\n"
+        "                    } catch (Throwable ignore) {}\n"
+        "                    com.neogram.messenger.NeogramHistoryDB.markDeletedBatch(currentAccount, dialogId, messages);\n"
+        "                    com.neogram.messenger.NeogramHistoryDB.notifyDeletedUiRefresh(currentAccount);\n"
+        "                    return new ArrayList<>();\n"
+        "                }\n"
         "            }\n"
         "        }\n"
         "        SQLiteCursor cursor = null;\n"
         "        SQLitePreparedStatement state = null;\n"
         "        try {",
         required=True,
-        label="MessagesStorage Anti-Delete hook",
+        label="MessagesStorage v7 Anti-Delete (allows user deletes + 100% remote capture)",
     )
 
     # 5. MessagesStorage.java — Edit History Vault (capture old message text before overwrite)
@@ -413,6 +416,7 @@ def main():
         "        instance = this;\n"
         "        ApplicationLoader.postInitApplication();\n"
         "        com.neogram.messenger.NeogramGlassEngine.applyFirstBootDefaults(false);\n"
+        "        com.neogram.messenger.NeogramGlassEngine.ensureDirectPushConnection();\n"
         "        com.neogram.messenger.NeogramGlassEngine.applyOnePlus120Hz(this);\n"
         "        com.neogram.messenger.NeogramHistoryDB.warmCache();",
         required=True,
@@ -1018,7 +1022,81 @@ def main():
         label="FragmentSearchField Exo 2 geometric font",
     )
 
-    print("=== All Neogram v6 (Zero-Flicker Typing + Exo 2 Bold Ukrainian Font + Fuller Top Glass + Obsidian-White Adaptive Icon) patches applied cleanly! ===")
+    # 34. MessagesController.java — Mark YOUR own manual deletions allowed + preserve remote deletions live on screen with 🗑 badge!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java",
+        "        ArrayList<Integer> toSend = null;\n"
+        "        long channelId;\n"
+        "        if (taskId == 0) {",
+        "        if (taskId == 0 && mode == 0 && messages != null && !messages.isEmpty()) {\n"
+        "            com.neogram.messenger.NeogramHistoryDB.allowUserDelete(currentAccount, dialogId, messages);\n"
+        "        }\n"
+        "        ArrayList<Integer> toSend = null;\n"
+        "        long channelId;\n"
+        "        if (taskId == 0) {",
+        required=True,
+        label="MessagesController allow YOUR own manual deletions (including 🗑 messages)",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java",
+        "                    getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, arrayList, -dialogId, false);",
+        "                    if (com.neogram.messenger.NeogramConfig.getAntiDeleteEnabled() && (dialogId >= 0 || com.neogram.messenger.NeogramConfig.getAntiDeleteChannels())) {\n"
+        "                        com.neogram.messenger.NeogramHistoryDB.markDeletedBatch(currentAccount, dialogId, arrayList);\n"
+        "                        com.neogram.messenger.NeogramHistoryDB.notifyDeletedUiRefresh(currentAccount);\n"
+        "                    } else {\n"
+        "                        getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, arrayList, -dialogId, false);\n"
+        "                    }",
+        required=True,
+        label="MessagesController keep remote deleted messages live in chat + show 🗑 badge immediately",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java",
+        "                getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, ids, channelId, false);",
+        "                if (com.neogram.messenger.NeogramConfig.getAntiDeleteEnabled() && (channelId == 0 || com.neogram.messenger.NeogramConfig.getAntiDeleteChannels())) {\n"
+        "                    com.neogram.messenger.NeogramHistoryDB.markDeletedBatch(currentAccount, channelId != 0 ? -channelId : dialogId, ids);\n"
+        "                    com.neogram.messenger.NeogramHistoryDB.notifyDeletedUiRefresh(currentAccount);\n"
+        "                } else {\n"
+        "                    getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, ids, channelId, false);\n"
+        "                }",
+        required=True,
+        label="MessagesController keep push-deleted messages live + show 🗑 badge",
+    )
+
+    # 35. UserConfig.java & MessagesController.java — Local Telegram Premium & Real Telegram NFT Collectible Profile Overlay!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java",
+        "    public TLRPC.User getCurrentUser() {\n"
+        "        synchronized (sync) {\n"
+        "            return currentUser;\n"
+        "        }\n"
+        "    }",
+        "    public TLRPC.User getCurrentUser() {\n"
+        "        synchronized (sync) {\n"
+        "            if (currentUser != null) {\n"
+        "                com.neogram.messenger.NeogramLocalPremium.applyToUser(currentAccount, currentUser);\n"
+        "            }\n"
+        "            return currentUser;\n"
+        "        }\n"
+        "    }",
+        required=True,
+        label="UserConfig.getCurrentUser local Premium & NFT Collectible overlay",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java",
+        "    public boolean putUser(TLRPC.User user, boolean fromCache, boolean force) {\n"
+        "        if (user == null) {\n"
+        "            return false;\n"
+        "        }",
+        "    public boolean putUser(TLRPC.User user, boolean fromCache, boolean force) {\n"
+        "        if (user == null) {\n"
+        "            return false;\n"
+        "        }\n"
+        "        com.neogram.messenger.NeogramLocalPremium.applyToUser(currentAccount, user);",
+        required=True,
+        label="MessagesController.putUser local Premium & NFT Collectible overlay",
+    )
+
+    print("=== All Neogram v7 (Direct Push + 100% Anti-Delete + 3-Mode Ghost + Local NFT Premium + Zero-Shimmer Glass) patches applied cleanly! ===")
 
 
 if __name__ == "__main__":

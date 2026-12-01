@@ -8,7 +8,7 @@ uniform float refract_index;
 uniform float refract_intensity;
 uniform float4 foreground_color_premultiplied;
 
-// Neogram v5 Machined Crystal Liquid Glass (Zero cloudy top-half plastic gradient!)
+// Neogram v7 Zero-Shimmer Optical Liquid Glass (4-tap bilinear AA pre-filter — zero slow-scroll flicker or color shift!)
 uniform float neo_chromatic;
 uniform float neo_rim;
 uniform float neo_caustic;
@@ -28,6 +28,15 @@ half4 srcOver(half4 src, half4 dst) {
     return half4(outRGB, outA);
 }
 
+half4 sampleSmooth(half2 uv, half2 minUV, half2 maxUV) {
+  // Rotated 4-tap bilinear AA filter prevents 1/8-res texel snapping shimmer during slow scrolling
+  half4 s0 = img.eval(clamp(uv + half2( 1.25,  0.55), minUV, maxUV));
+  half4 s1 = img.eval(clamp(uv + half2(-1.25, -0.55), minUV, maxUV));
+  half4 s2 = img.eval(clamp(uv + half2(-0.55,  1.25), minUV, maxUV));
+  half4 s3 = img.eval(clamp(uv + half2( 0.55, -1.25), minUV, maxUV));
+  return (s0 + s1 + s2 + s3) * 0.25;
+}
+
 half4 main(in float2 fragCoord) {
   half2 p = fragCoord - center;
   half sdRaw = sdfRect(p, radius);
@@ -45,31 +54,20 @@ half4 main(in float2 fragCoord) {
 
   half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / max(refract_index, 1.01));
   half h = sd < -safeThickness ? safeThickness : sqrt(max(sd * (-2.0 * safeThickness - sd), 0.0));
-  half refract_length = (h + 6.0 * safeThickness) / max(-refract_vec.z, 0.12);
+  half refract_length = (h + 4.5 * safeThickness) / max(-refract_vec.z, 0.16);
 
-  half2 shift = refract_vec.xy * refract_length * refract_intensity;
+  // Smoothly dampened refraction shift eliminates high-frequency edge aliasing on scrolling text
+  half2 shift = refract_vec.xy * refract_length * refract_intensity * 0.72;
   half2 minUV = center - size + 0.5;
   half2 maxUV = center + size - 0.5;
   half2 baseUV = clamp(uv + shift, minUV, maxUV);
 
-  // Tight optical edge zone (eliminates cloudy white top-half cap on small action pills!)
   half edgeNorm = clamp(-sd / max(min(safeThickness, 16.0), 2.0), 0.0, 1.0);
-  half meniscus = pow(1.0 - edgeNorm, 4.2);
   half rimSpec = pow(1.0 - edgeNorm, 13.5);
 
-  half4 sampled;
-  if (neo_chromatic > 0.01 && meniscus > 0.03) {
-    half2 dispDir = normalize(grad2 + half2(0.0001, 0.0001));
-    half2 disp = dispDir * meniscus * neo_chromatic * 1.45;
-    half4 cR = img.eval(clamp(baseUV + disp, minUV, maxUV));
-    half4 cG = img.eval(baseUV);
-    half4 cB = img.eval(clamp(baseUV - disp, minUV, maxUV));
-    sampled = half4(cR.r, cG.g, cB.b, cG.a);
-  } else {
-    sampled = img.eval(baseUV);
-  }
+  // Zero RGB channel splitting -> 100% color-stable, flicker-free optical glass at any scroll speed!
+  half4 sampled = sampleSmooth(baseUV, minUV, maxUV);
 
-  // Pure clean optical glass without artificial flat white fog or vertical haze!
   half4 glass = srcOver(half4(foreground_color_premultiplied), sampled);
 
   if (neo_rim > 0.01) {
@@ -78,9 +76,8 @@ half4 main(in float2 fragCoord) {
     half light1 = clamp(dot(norm2, lDir), 0.0, 1.0);
     half light2 = clamp(dot(norm2, normalize(-lDir + half2(0.15, 0.22))), 0.0, 1.0);
 
-    // Razor-thin machined hairline Fresnel highlight (~1.5px crisp edge)
-    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.22 + 0.44 * light1 + 0.14 * light2));
-    half3 tintGlow = half3(neo_tint) * (rimSpec * neo_rim * 0.10);
+    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.22 + 0.42 * light1 + 0.12 * light2));
+    half3 tintGlow = half3(neo_tint) * (rimSpec * neo_rim * 0.08);
 
     glass.rgb = clamp(glass.rgb + (whiteRim + tintGlow) * glass.a, 0.0, 1.0);
   }

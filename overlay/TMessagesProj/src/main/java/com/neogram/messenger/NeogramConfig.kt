@@ -80,11 +80,11 @@ object NeogramConfig {
         "Власний текст"
     )
 
-    // --- First boot defaults (v6 = Zero-Flicker + Exo 2 Bold Geometric Ukrainian Font + Fuller Top Glass + Pure Black) ---
+    // --- First boot defaults (v7 = Zero-Shimmer Glass + Direct Push Socket + 3-Mode Ghost + Fixed Anti-Delete + Local NFT Premium) ---
     @JvmStatic
     var initializedDefaults: Boolean
-        get() = getPrefs().getBoolean("initialized_defaults_v6", false)
-        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v6", v).apply()
+        get() = getPrefs().getBoolean("initialized_defaults_v7", false)
+        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v7", v).apply()
 
     /** Global Neogram geometric bold Ukrainian font (Exo 2 SemiBold / Bold) across entire app */
     @JvmStatic
@@ -191,12 +191,32 @@ object NeogramConfig {
         set(v) = getPrefs().edit().putBoolean("amoled_glass_tint", v).apply()
 
     // =========================================================================
-    // 2. GHOST MODE (Режим Привида)
+    // 2. GHOST MODE (3-Mode Режим Привида: 0=Off, 1=Light, 2=Strict, 3=Total)
     // =========================================================================
     @JvmStatic
+    var ghostModeLevel: Int
+        get() {
+            val p = getPrefs()
+            if (p.contains("ghost_mode_level")) return p.getInt("ghost_mode_level", 0).coerceIn(0, 3)
+            return if (p.getBoolean("ghost_mode_enabled", false)) 3 else 0
+        }
+        set(v) {
+            val c = v.coerceIn(0, 3)
+            getPrefs().edit()
+                .putInt("ghost_mode_level", c)
+                .putBoolean("ghost_mode_enabled", c != 0)
+                .apply()
+        }
+
+    @JvmStatic
+    fun effectiveGhostModeLevel(): Int = ghostModeLevel
+
+    @JvmStatic
     var ghostModeEnabled: Boolean
-        get() = getPrefs().getBoolean("ghost_mode_enabled", false)
-        set(v) = getPrefs().edit().putBoolean("ghost_mode_enabled", v).apply()
+        get() = ghostModeLevel != 0
+        set(v) {
+            if (!v) ghostModeLevel = 0 else if (ghostModeLevel == 0) ghostModeLevel = 3
+        }
 
     @JvmStatic
     var ghostHideRead: Boolean
@@ -389,6 +409,59 @@ object NeogramConfig {
     var keepOriginalTimestamp: Boolean
         get() = getPrefs().getBoolean("keep_original_timestamp", true)
         set(v) = getPrefs().edit().putBoolean("keep_original_timestamp", v).apply()
+
+    // =========================================================================
+    // 6. LOCAL TELEGRAM PREMIUM & REAL TELEGRAM NFT COLLECTIBLES (100% Local)
+    // =========================================================================
+    @JvmStatic
+    var localPremiumEnabled: Boolean
+        get() = getPrefs().getBoolean("local_premium_enabled", false)
+        set(v) = getPrefs().edit().putBoolean("local_premium_enabled", v).apply()
+
+    @JvmStatic
+    var localNftSlug: String
+        get() = getPrefs().getString("local_nft_slug", "") ?: ""
+        set(v) = getPrefs().edit().putString("local_nft_slug", v).apply()
+
+    @JvmStatic
+    var localNftTitle: String
+        get() = getPrefs().getString("local_nft_title", "") ?: ""
+        set(v) = getPrefs().edit().putString("local_nft_title", v).apply()
+
+    @JvmStatic
+    var localNftCollectibleId: Long
+        get() = getPrefs().getLong("local_nft_collectible_id", 0L)
+        set(v) = getPrefs().edit().putLong("local_nft_collectible_id", v).apply()
+
+    @JvmStatic
+    var localNftDocId: Long
+        get() = getPrefs().getLong("local_nft_doc_id", 0L)
+        set(v) = getPrefs().edit().putLong("local_nft_doc_id", v).apply()
+
+    @JvmStatic
+    var localNftPatternId: Long
+        get() = getPrefs().getLong("local_nft_pattern_id", 0L)
+        set(v) = getPrefs().edit().putLong("local_nft_pattern_id", v).apply()
+
+    @JvmStatic
+    var localNftCenterColor: Int
+        get() = getPrefs().getInt("local_nft_center_color", 0x1E3A5F)
+        set(v) = getPrefs().edit().putInt("local_nft_center_color", v).apply()
+
+    @JvmStatic
+    var localNftEdgeColor: Int
+        get() = getPrefs().getInt("local_nft_edge_color", 0x0A1628)
+        set(v) = getPrefs().edit().putInt("local_nft_edge_color", v).apply()
+
+    @JvmStatic
+    var localNftPatternColor: Int
+        get() = getPrefs().getInt("local_nft_pattern_color", 0x60A5FA)
+        set(v) = getPrefs().edit().putInt("local_nft_pattern_color", v).apply()
+
+    @JvmStatic
+    var localNftTextColor: Int
+        get() = getPrefs().getInt("local_nft_text_color", 0xFFFFFF)
+        set(v) = getPrefs().edit().putInt("local_nft_text_color", v).apply()
 
     // --- Backup / Export / Reset ---
     @JvmStatic

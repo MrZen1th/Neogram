@@ -156,59 +156,72 @@ html[data-neo-bg="6"] body#root {
   background-position: center !important;
 }
 
+/* KILL green light-mode Telegram doodle wallpaper completely so Pure AMOLED Black & Neogram Backdrops ALWAYS shine! */
+html.neo-active #MiddleColumn::before,
+html.neo-active #MiddleColumn .bg,
+html.neo-active #MiddleColumn .middle-column-bg,
+html.neo-active .MessageList::before,
+html.neo-active .messages-layout::before,
+html.neo-active .background-pattern,
+html.neo-active .custom-bg-img {
+  display: none !important;
+  opacity: 0 !important;
+  background-image: none !important;
+}
+
 /* Transparent structural containers so full-screen backdrop shines behind Stories, Sidebar & Chats! */
-html[data-neo-bg]:not([data-neo-bg="0"]) #Main,
-html[data-neo-bg]:not([data-neo-bg="0"]) #LeftColumn,
-html[data-neo-bg]:not([data-neo-bg="0"]) #MiddleColumn,
-html[data-neo-bg]:not([data-neo-bg="0"]) #RightColumn,
-html[data-neo-bg]:not([data-neo-bg="0"]) .LeftMainHeader,
-html[data-neo-bg]:not([data-neo-bg="0"]) .MiddleHeader,
-html[data-neo-bg]:not([data-neo-bg="0"]) .ChatFolders,
-html[data-neo-bg]:not([data-neo-bg="0"]) .chat-list,
-html[data-neo-bg]:not([data-neo-bg="0"]) .MessageList,
-html[data-neo-bg]:not([data-neo-bg="0"]) .StoryRibbon {
+html.neo-active #Main,
+html.neo-active #LeftColumn,
+html.neo-active #MiddleColumn,
+html.neo-active #RightColumn,
+html.neo-active .LeftMainHeader,
+html.neo-active .MiddleHeader,
+html.neo-active .ChatFolders,
+html.neo-active .chat-list,
+html.neo-active .MessageList,
+html.neo-active .messages-layout,
+html.neo-active .StoryRibbon {
   background-color: transparent !important;
   background-image: none !important;
 }
-html.neo-active #MiddleColumn .messages-layout,
-html.neo-active #MiddleColumn .MessageList {
-  background-color: transparent !important;
-}
+html[data-neo-bg="0"] #Main,
+html[data-neo-bg="0"] #MiddleColumn,
 html[data-neo-bg="0"] #MiddleColumn .messages-layout {
   background: #000000 !important;
 }
+html[data-neo-bg="0"] #LeftColumn {
+  background: #06070a !important;
+}
 
 /* ============================================================================
- * MACHINED LIQUID GLASS SURFACES (Razor-thin 1px specular rim, zero foggy cap)
+ * ZERO-LAG MACHINED LIQUID GLASS (Hardware-fast translucent gradients + 1px specular rim —
+ * runs buttery smooth even on older laptops like Dell Latitude E6410!)
  * ============================================================================ */
 html.neo-glass #LeftColumn {
-  background: rgba(8, 10, 15, 0.58) !important;
-  backdrop-filter: blur(var(--neo-glass-blur)) saturate(155%) !important;
+  background: linear-gradient(180deg, rgba(12, 15, 22, 0.94), rgba(6, 7, 10, 0.96)) !important;
   border-right: 1px solid var(--neo-glass-border) !important;
 }
 
 html.neo-glass .MiddleHeader {
-  background: var(--neo-glass-bg) !important;
-  backdrop-filter: blur(var(--neo-glass-blur)) saturate(165%) !important;
+  background: linear-gradient(180deg, rgba(16, 20, 28, 0.92), rgba(10, 12, 18, 0.88)) !important;
   border-bottom: 1px solid var(--neo-glass-border) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
-/* Fuller rectangular-squircle Search Bar (matches Android Neogram v6!) */
+/* Fuller rectangular-squircle Search Bar (matches Android Neogram v7!) */
 html.neo-glass .SearchInput,
 html.neo-glass .LeftMainHeader .SearchInput {
   border-radius: 15px !important;
   min-height: 44px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
+  background: rgba(255, 255, 255, 0.065) !important;
   border: 1px solid var(--neo-glass-border) !important;
-  backdrop-filter: blur(22px) saturate(160%) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
-  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease !important;
+  transition: border-color 150ms ease, background 150ms ease !important;
 }
 html.neo-glass .SearchInput:focus-within {
   border-color: var(--neo-accent) !important;
-  background: rgba(255, 255, 255, 0.09) !important;
-  box-shadow: 0 0 0 1px var(--neo-accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 0 0 1px var(--neo-accent-soft) !important;
 }
 
 /* Fuller squircle Top Folder Bar + sleek borderless translucent active glass pill! */
@@ -216,9 +229,8 @@ html.neo-glass .TabList {
   margin: 6px 10px 4px 10px !important;
   padding: 5px 6px !important;
   border-radius: 15px !important;
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: rgba(255, 255, 255, 0.055) !important;
   border: 1px solid var(--neo-glass-border) !important;
-  backdrop-filter: blur(22px) saturate(160%) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
 }
 html.neo-glass .TabList .Tab {
@@ -226,7 +238,7 @@ html.neo-glass .TabList .Tab {
   padding: 7px 13px !important;
   margin: 0 2px !important;
   font-weight: 700 !important;
-  transition: background var(--neo-anim-dur) var(--neo-spring), color 180ms ease !important;
+  transition: background 180ms ease, color 150ms ease !important;
 }
 html.neo-glass .TabList .Tab--active {
   background: var(--neo-accent-soft) !important;
@@ -240,34 +252,30 @@ html.neo-glass .TabList .Tab--active .platform {
 html.neo-glass .LeftMainHeader .Button.round,
 html.neo-glass .MiddleHeader .Button.round,
 html.neo-glass .HeaderActions .Button.round {
-  background: rgba(255, 255, 255, 0.065) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
   border: 1px solid var(--neo-glass-border) !important;
-  backdrop-filter: blur(18px) saturate(160%) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
-  transition: transform 180ms var(--neo-spring), background 180ms ease, border-color 180ms ease !important;
+  transition: background 150ms ease, border-color 150ms ease !important;
 }
 html.neo-glass .LeftMainHeader .Button.round:hover,
 html.neo-glass .MiddleHeader .Button.round:hover,
 html.neo-glass .HeaderActions .Button.round:hover {
-  background: rgba(255, 255, 255, 0.13) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
   border-color: var(--neo-glass-border-hi) !important;
-  transform: scale(1.05);
 }
 
 /* Floating Liquid Glass Message Composer */
 html.neo-glass .Composer .message-input-wrapper,
 html.neo-glass #message-compose {
-  background: var(--neo-glass-bg) !important;
+  background: linear-gradient(180deg, rgba(18, 22, 32, 0.94), rgba(11, 14, 20, 0.95)) !important;
   border: 1px solid var(--neo-glass-border) !important;
   border-radius: 20px !important;
-  backdrop-filter: blur(var(--neo-glass-blur)) saturate(170%) !important;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
 }
 
-/* Translucent Liquid Glass Chat Bubbles */
+/* Translucent Liquid Glass Chat Bubbles (Zero heavy per-bubble GPU blur -> 60fps on every laptop!) */
 html.neo-glass.neo-bubbles .Message .message-content {
   background: var(--neo-bubble-in) !important;
-  backdrop-filter: blur(16px) saturate(150%) !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
@@ -279,11 +287,10 @@ html.neo-glass.neo-bubbles .Message.own .message-content {
 /* Smoked Crystal Glass Menus, Popups & Modals */
 html.neo-glass .Menu .bubble,
 html.neo-glass .modal-dialog {
-  background: rgba(14, 18, 26, 0.84) !important;
-  backdrop-filter: blur(30px) saturate(170%) !important;
+  background: rgba(12, 16, 24, 0.95) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  border-radius: 20px !important;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.70), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 
 /* Chat List Liquid Glass Active Pill */

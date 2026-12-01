@@ -12,18 +12,15 @@ import org.telegram.ui.Components.UniversalAdapter
 import java.util.ArrayList
 
 /**
- * Neogram Ghost Mode Studio — full MTProto-level stealth controls.
+ * Neogram v7 — 3-Mode Ghost Mode Control Center (100% MTProto-enforced in ConnectionsManager).
  */
 class NeogramGhostActivity : BasePreferencesActivity() {
 
     enum class GhostItem {
-        MASTER_GHOST,
-        HIDE_READ,
-        HIDE_STORIES,
-        HIDE_TYPING,
-        HIDE_ONLINE,
-        MARK_READ_ON_SEND,
-        AUTO_OFFLINE_AFTER_SEND,
+        MODE_OFF,
+        MODE_LIGHT,
+        MODE_STRICT,
+        MODE_TOTAL,
         ALWAYS_HIDE_TYPING,
         ALWAYS_OFFLINE,
         SEND_OFFLINE_NOW;
@@ -31,82 +28,34 @@ class NeogramGhostActivity : BasePreferencesActivity() {
         val id: Int = ordinal + 1
     }
 
-    override fun getTitle(): String = "Режим Привида (Ghost)"
+    override fun getTitle(): String = "Режим Привида (3 режими)"
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
-        items.add(UItem.asHeader("Головний перемикач"))
+        val cur = NeogramConfig.effectiveGhostModeLevel()
+        items.add(UItem.asHeader("Обери рівень невидимості"))
         items.add(
-            uCheck(
-                GhostItem.MASTER_GHOST,
-                "Увімкнути Режим Привида",
-                NeogramConfig.ghostModeEnabled,
-                subtext = "Активує всі обрані нижче фільтри невидимості на рівні MTProto",
-                icon = R.drawable.msg_secret,
-                searchable = false
-            )
+            UItem.asRadio(GhostItem.MODE_OFF.id, "Вимкнено (Звичайний режим)")
+                .setChecked(cur == NeogramGhostController.MODE_OFF)
+                .setSubtext("Стандартна поведінка Telegram")
         )
-        items.add(UItem.asShadow("У Режимі Привида ти можеш спокійно читати будь-які чати, дивитися сторіс і ніхто не побачить твою активність."))
+        items.add(
+            UItem.asRadio(GhostItem.MODE_LIGHT.id, "1. Легкий (До відповіді або реакції)")
+                .setChecked(cur == NeogramGhostController.MODE_LIGHT)
+                .setSubtext("Коли заходиш у чат і читаєш — НЕ пише прочитано. Щойно поставиш реакцію або відповіси — чат природно позначиться прочитаним")
+        )
+        items.add(
+            UItem.asRadio(GhostItem.MODE_STRICT.id, "2. Суворий (Не читати навіть після відповіді)")
+                .setChecked(cur == NeogramGhostController.MODE_STRICT)
+                .setSubtext("Навіть коли ти поставив реакцію чи написав повідомлення — співрозмовнику ВСЕ ОДНО НЕ пише «прочитано», набір і Stories приховані")
+        )
+        items.add(
+            UItem.asRadio(GhostItem.MODE_TOTAL.id, "3. Абсолютний Привид (Повна невидимість)")
+                .setChecked(cur == NeogramGhostController.MODE_TOTAL)
+                .setSubtext("100% блокування: ніколи не пише прочитано, ніколи не пише «в мережі», ніколи не пише «друкує» і не світить Stories при будь-яких взаємодіях")
+        )
+        items.add(UItem.asShadow("Усі 3 режими працюють на найнижчому рівні протоколу ConnectionsManager — жоден пакет прочитання чи статусу не просочиться на сервер."))
 
-        items.add(UItem.asHeader("Що приховувати в Режимі Привида"))
-        items.add(
-            uCheck(
-                GhostItem.HIDE_READ,
-                "Не надсилати прочитання повідомлень",
-                NeogramConfig.ghostHideRead,
-                subtext = "Блокує readHistory, readMessageContents та галочки прочитання",
-                searchable = false
-            )
-        )
-        items.add(
-            uCheck(
-                GhostItem.HIDE_STORIES,
-                "Анонімний перегляд Історій (Stories)",
-                NeogramConfig.ghostHideStories,
-                subtext = "Автор не побачить тебе в списку переглядів",
-                searchable = false
-            )
-        )
-        items.add(
-            uCheck(
-                GhostItem.HIDE_TYPING,
-                "Приховати «друкує...» / «записує голосове...»",
-                NeogramConfig.ghostHideTyping,
-                searchable = false
-            )
-        )
-        items.add(
-            uCheck(
-                GhostItem.HIDE_ONLINE,
-                "Не показувати статус «в мережі»",
-                NeogramConfig.ghostHideOnline,
-                subtext = "Автоматично підміняє статус на offline",
-                searchable = false
-            )
-        )
-        items.add(UItem.asShadow())
-
-        items.add(UItem.asHeader("Розумна автоматизація"))
-        items.add(
-            uCheck(
-                GhostItem.MARK_READ_ON_SEND,
-                "Позначати чат прочитаним при відповіді",
-                NeogramConfig.ghostMarkReadOnSend,
-                subtext = "Як тільки ти відповів у чат — галочка прочитання природно оновиться",
-                searchable = false
-            )
-        )
-        items.add(
-            uCheck(
-                GhostItem.AUTO_OFFLINE_AFTER_SEND,
-                "Одразу йти в офлайн після відправки",
-                NeogramConfig.ghostAutoOfflineAfterSend,
-                subtext = "Через 0.8 сек після твого повідомлення надсилає статус offline",
-                searchable = false
-            )
-        )
-        items.add(UItem.asShadow())
-
-        items.add(UItem.asHeader("Постійні правила (навіть без Ghost Mode)"))
+        items.add(UItem.asHeader("Постійні фільтри (навіть коли Привид вимкнений)"))
         items.add(
             uCheck(
                 GhostItem.ALWAYS_HIDE_TYPING,
@@ -118,7 +67,7 @@ class NeogramGhostActivity : BasePreferencesActivity() {
         items.add(
             uCheck(
                 GhostItem.ALWAYS_OFFLINE,
-                "Завжди приховувати онлайн",
+                "Завжди приховувати «в мережі»",
                 NeogramConfig.ghostAlwaysOffline,
                 searchable = false
             )
@@ -139,17 +88,10 @@ class NeogramGhostActivity : BasePreferencesActivity() {
         if (item.id <= 0 || item.id > GhostItem.entries.size) return
         NeogramGlassEngine.hapticTap(view)
         when (GhostItem.entries[item.id - 1]) {
-            GhostItem.MASTER_GHOST -> {
-                val enabled = NeogramGhostController.toggleGhostMode(currentAccount)
-                item.setChecked(enabled)
-                listView.adapter?.update(true)
-            }
-            GhostItem.HIDE_READ -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.ghostHideRead = it }
-            GhostItem.HIDE_STORIES -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.ghostHideStories = it }
-            GhostItem.HIDE_TYPING -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.ghostHideTyping = it }
-            GhostItem.HIDE_ONLINE -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.ghostHideOnline = it }
-            GhostItem.MARK_READ_ON_SEND -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.ghostMarkReadOnSend = it }
-            GhostItem.AUTO_OFFLINE_AFTER_SEND -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.ghostAutoOfflineAfterSend = it }
+            GhostItem.MODE_OFF -> selectMode(NeogramGhostController.MODE_OFF)
+            GhostItem.MODE_LIGHT -> selectMode(NeogramGhostController.MODE_LIGHT)
+            GhostItem.MODE_STRICT -> selectMode(NeogramGhostController.MODE_STRICT)
+            GhostItem.MODE_TOTAL -> selectMode(NeogramGhostController.MODE_TOTAL)
             GhostItem.ALWAYS_HIDE_TYPING -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.ghostAlwaysHideTyping = it }
             GhostItem.ALWAYS_OFFLINE -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.ghostAlwaysOffline = it }
             GhostItem.SEND_OFFLINE_NOW -> {
@@ -157,5 +99,14 @@ class NeogramGhostActivity : BasePreferencesActivity() {
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "Статус offline надіслано на сервер!").show()
             }
         }
+    }
+
+    private fun selectMode(mode: Int) {
+        NeogramGhostController.setGhostModeLevel(currentAccount, mode)
+        listView.adapter?.update(true)
+        BulletinFactory.of(this).createSimpleBulletin(
+            R.raw.done,
+            NeogramGhostController.GHOST_MODE_NAMES[mode]
+        ).show()
     }
 }
