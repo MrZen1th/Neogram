@@ -387,10 +387,6 @@ export async function invokeRequest<T extends GramJs.AnyRequest>("""
     patch_once(
         tt_root,
         "tauri/src/lib.rs",
-        "pub(crate) fn open_new_window(\n"
-        "  app: tauri::AppHandle,\n"
-        "  url: String,\n"
-        ") -> Result<tauri::WebviewWindow, String> {\n"
         "  let base_url = Url::parse(BASE_URL).map_err(|err| format!(\"Invalid base URL: {err}\"))?;\n"
         "  let url = resolve_app_url(&url, &base_url).ok_or_else(|| format!(\"Disallowed app URL: {url}\"))?;\n"
         "  let window_label = Uuid::new_v4().to_string();\n"
@@ -400,10 +396,7 @@ export async function invokeRequest<T extends GramJs.AnyRequest>("""
         "    tauri::WebviewUrl::App(url.to_string().into()),\n"
         "  )\n"
         "  .additional_browser_args(\"--autoplay-policy=no-user-gesture-required\")",
-        "pub(crate) fn open_new_window(\n"
-        "  app: tauri::AppHandle,\n"
-        "  _url: String,\n"
-        ") -> Result<tauri::WebviewWindow, String> {\n"
+        "  let _ = &url;\n"
         "  let window_label = Uuid::new_v4().to_string();\n"
         "  let new_window_builder = tauri::WebviewWindowBuilder::new(\n"
         "    &app,\n"
