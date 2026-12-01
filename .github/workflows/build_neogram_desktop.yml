@@ -69,10 +69,17 @@ jobs:
         shell: pwsh
         run: |
           npx tauri build --config tauri/tauri.conf.json --bundles nsis
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "NSIS download flake — retrying bundle step..."
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$env:LOCALAPPDATA\tauri\NSIS"
+            npx tauri build --config tauri/tauri.conf.json --bundles nsis
+          }
           New-Item -ItemType Directory -Force -Path ../out | Out-Null
-          $nsis = Get-ChildItem -Path tauri/target/release/bundle/nsis -Filter "*.exe" | Select-Object -First 1
-          if ($nsis) {
-            Copy-Item -Force $nsis.FullName "../out/Neogram-Desktop-Setup-Windows-x64.exe"
+          if (Test-Path "tauri/target/release/bundle/nsis") {
+            $nsis = Get-ChildItem -Path tauri/target/release/bundle/nsis -Filter "*.exe" | Select-Object -First 1
+            if ($nsis) {
+              Copy-Item -Force $nsis.FullName "../out/Neogram-Desktop-Setup-Windows-x64.exe"
+            }
           }
           $exe = Get-ChildItem -Path tauri/target/release -Filter "*.exe" | Where-Object { $_.Name -notlike "*uninstall*" } | Select-Object -First 1
           if ($exe) {

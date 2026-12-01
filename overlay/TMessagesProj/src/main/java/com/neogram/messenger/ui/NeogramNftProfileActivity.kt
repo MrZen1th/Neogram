@@ -1,6 +1,7 @@
 package com.neogram.messenger.ui
 
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -8,7 +9,6 @@ import com.exteragram.messenger.preferences.BasePreferencesActivity
 import com.neogram.messenger.NeogramConfig
 import com.neogram.messenger.NeogramGlassEngine
 import com.neogram.messenger.NeogramLocalPremium
-import org.telegram.messenger.AndroidUtilities.dp
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.Theme
@@ -24,10 +24,15 @@ import java.util.ArrayList
  */
 class NeogramNftProfileActivity : BasePreferencesActivity() {
 
+    enum class NftItem {
+        LOCAL_PREMIUM,
+        CUSTOM_NFT_LINK,
+        CLEAR_NFT;
+
+        val id: Int = ordinal + 1
+    }
+
     companion object {
-        private const val ID_LOCAL_PREMIUM = 1
-        private const val ID_CUSTOM_NFT_LINK = 2
-        private const val ID_CLEAR_NFT = 3
         private const val ID_NFT_BASE = 100
     }
 
@@ -36,29 +41,38 @@ class NeogramNftProfileActivity : BasePreferencesActivity() {
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asHeader("Локальний Telegram Premium"))
         items.add(
-            UItem.asCheck(ID_LOCAL_PREMIUM, "Увімкнути локальний Premium")
-                .setChecked(NeogramConfig.localPremiumEnabled)
-                .setSubtext("Візуальна зірочка Premium та оформлення профілю — видно тільки тобі")
+            uCheck(
+                NftItem.LOCAL_PREMIUM,
+                "Увімкнути локальний Premium",
+                NeogramConfig.localPremiumEnabled,
+                subtext = "Візуальна зірочка Premium та оформлення профілю — видно тільки тобі",
+                icon = R.drawable.msg_gift_premium,
+                searchable = false
+            )
         )
         items.add(UItem.asShadow("Усі зміни локальні — сервери Telegram не змінюються, усе повністю безпечно й легально."))
 
         val activeTitle = if (NeogramLocalPremium.hasLocalNft()) NeogramConfig.localNftTitle else "Не обрано"
         items.add(UItem.asHeader("Справжня Telegram NFT на твій профіль"))
         items.add(
-            UItem.asButton(
-                ID_CUSTOM_NFT_LINK,
-                R.drawable.msg_link,
-                "Додати будь-яку NFT за посиланням (t.me/nft/...)",
-                "Посилання"
-            ).setSubtext("Підтримує всі існуючі й нові майбутні NFT Telegram · Активна: $activeTitle")
+            uButton(
+                NftItem.CUSTOM_NFT_LINK,
+                "Додати будь-яку NFT (t.me/nft/...)",
+                icon = R.drawable.msg_link,
+                value = "Посилання",
+                subtext = "Підтримує всі існуючі й нові майбутні NFT Telegram · Активна: $activeTitle",
+                searchable = false
+            )
         )
         if (NeogramLocalPremium.hasLocalNft()) {
             items.add(
-                UItem.asButton(
-                    ID_CLEAR_NFT,
-                    R.drawable.msg_delete,
-                    "Зняти локальну NFT ($activeTitle)"
-                ).red()
+                uButton(
+                    NftItem.CLEAR_NFT,
+                    "Зняти локальну NFT ($activeTitle)",
+                    icon = R.drawable.msg_delete,
+                    red = true,
+                    searchable = false
+                )
             )
         }
         items.add(UItem.asShadow("Або обери будь-яку з популярних оригінальних колекцій Telegram нижче — модель, фон і патерн підвантажаться напряму з Telegram:"))
@@ -66,14 +80,14 @@ class NeogramNftProfileActivity : BasePreferencesActivity() {
         items.add(UItem.asHeader("Оригінальні колекції Telegram NFT"))
         NeogramLocalPremium.CURATED_NFTS.forEachIndexed { idx, preset ->
             val selected = NeogramConfig.localNftSlug.equals(preset.slug, ignoreCase = true)
-            items.add(
-                UItem.asButton(
-                    ID_NFT_BASE + idx,
-                    R.drawable.msg_gift_premium,
-                    preset.label,
-                    if (selected) "Активна ✓" else "Встановити"
-                ).setSubtext("t.me/nft/${preset.slug}")
+            val btn = UItem.asButton(
+                ID_NFT_BASE + idx,
+                R.drawable.msg_gift_premium,
+                preset.label,
+                if (selected) "Активна ✓" else "Обрати"
             )
+            btn.subtext = "t.me/nft/${preset.slug}"
+            items.add(btn)
         }
         items.add(UItem.asShadow())
     }
@@ -81,14 +95,14 @@ class NeogramNftProfileActivity : BasePreferencesActivity() {
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         NeogramGlassEngine.hapticTap(view)
         when {
-            item.id == ID_LOCAL_PREMIUM -> {
+            item.id == NftItem.LOCAL_PREMIUM.id -> {
                 toggleBooleanSettingAndRefresh(item) {
                     NeogramConfig.localPremiumEnabled = it
                     NeogramLocalPremium.refreshSelfProfile(currentAccount)
                 }
             }
-            item.id == ID_CUSTOM_NFT_LINK -> showCustomNftDialog()
-            item.id == ID_CLEAR_NFT -> {
+            item.id == NftItem.CUSTOM_NFT_LINK.id -> showCustomNftDialog()
+            item.id == NftItem.CLEAR_NFT.id -> {
                 NeogramLocalPremium.clearLocalNft(currentAccount)
                 listView.adapter?.update(true)
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.done, "Локальну NFT знято").show()
@@ -114,7 +128,18 @@ class NeogramNftProfileActivity : BasePreferencesActivity() {
             setSingleLine(true)
         }
         val box = FrameLayout(ctx).apply {
-            addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 20f, 8f, 20f, 4f))
+            addView(
+                input,
+                LayoutHelper.createFrame(
+                    LayoutHelper.MATCH_PARENT,
+                    LayoutHelper.WRAP_CONTENT,
+                    Gravity.FILL_HORIZONTAL,
+                    20f,
+                    8f,
+                    20f,
+                    4f
+                )
+            )
         }
         AlertDialog.Builder(ctx, resourceProvider)
             .setTitle("Будь-яка Telegram NFT")

@@ -34,26 +34,42 @@ class NeogramGhostActivity : BasePreferencesActivity() {
         val cur = NeogramConfig.effectiveGhostModeLevel()
         items.add(UItem.asHeader("Обери рівень невидимості"))
         items.add(
-            UItem.asRadio(GhostItem.MODE_OFF.id, "Вимкнено (Звичайний режим)")
-                .setChecked(cur == NeogramGhostController.MODE_OFF)
-                .setSubtext("Стандартна поведінка Telegram")
+            uCheck(
+                GhostItem.MODE_OFF,
+                "Вимкнено (Звичайний режим)",
+                cur == NeogramGhostController.MODE_OFF,
+                subtext = "Стандартна поведінка Telegram",
+                searchable = false
+            )
         )
         items.add(
-            UItem.asRadio(GhostItem.MODE_LIGHT.id, "1. Легкий (До відповіді або реакції)")
-                .setChecked(cur == NeogramGhostController.MODE_LIGHT)
-                .setSubtext("Коли заходиш у чат і читаєш — НЕ пише прочитано. Щойно поставиш реакцію або відповіси — чат природно позначиться прочитаним")
+            uCheck(
+                GhostItem.MODE_LIGHT,
+                "1. Легкий (До відповіді або реакції)",
+                cur == NeogramGhostController.MODE_LIGHT,
+                subtext = "Коли заходиш у чат і читаєш — НЕ пише прочитано. Щойно поставиш реакцію або відповіси — чат природно позначиться прочитаним",
+                searchable = false
+            )
         )
         items.add(
-            UItem.asRadio(GhostItem.MODE_STRICT.id, "2. Суворий (Не читати навіть після відповіді)")
-                .setChecked(cur == NeogramGhostController.MODE_STRICT)
-                .setSubtext("Навіть коли ти поставив реакцію чи написав повідомлення — співрозмовнику ВСЕ ОДНО НЕ пише «прочитано», набір і Stories приховані")
+            uCheck(
+                GhostItem.MODE_STRICT,
+                "2. Суворий (Не читати навіть після відповіді)",
+                cur == NeogramGhostController.MODE_STRICT,
+                subtext = "Навіть коли ти поставив реакцію чи написав повідомлення — співрозмовнику ВСЕ ОДНО НЕ пише «прочитано», набір і Stories приховані",
+                searchable = false
+            )
         )
         items.add(
-            UItem.asRadio(GhostItem.MODE_TOTAL.id, "3. Абсолютний Привид (Повна невидимість)")
-                .setChecked(cur == NeogramGhostController.MODE_TOTAL)
-                .setSubtext("100% блокування: ніколи не пише прочитано, ніколи не пише «в мережі», ніколи не пише «друкує» і не світить Stories при будь-яких взаємодіях")
+            uCheck(
+                GhostItem.MODE_TOTAL,
+                "3. Абсолютний Привид (Повна невидимість)",
+                cur == NeogramGhostController.MODE_TOTAL,
+                subtext = "100% блокування: ніколи не пише прочитано, ніколи не пише «в мережі», ніколи не пише «друкує» і не світить Stories при будь-яких взаємодіях",
+                searchable = false
+            )
         )
-        items.add(UItem.asShadow("Усі 3 режими працюють на найнижчому рівні протоколу ConnectionsManager — жоден пакет прочитання чи статусу не просочиться на сервер."))
+        items.add(UItem.asShadow("Усі 3 режими працюють на рівні протоколу ConnectionsManager — жоден пакет прочитання чи статусу не просочиться на сервер."))
 
         items.add(UItem.asHeader("Постійні фільтри (навіть коли Привид вимкнений)"))
         items.add(
