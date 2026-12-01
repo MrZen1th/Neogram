@@ -9,11 +9,11 @@ import com.exteragram.messenger.preferences.BasePreferencesActivity
 import com.neogram.messenger.NeogramConfig
 import com.neogram.messenger.NeogramGlassEngine
 import com.neogram.messenger.NeogramLocalPremium
+import org.telegram.messenger.AndroidUtilities.dp
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.BulletinFactory
-import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 import java.util.ArrayList
@@ -128,18 +128,14 @@ class NeogramNftProfileActivity : BasePreferencesActivity() {
             setSingleLine(true)
         }
         val box = FrameLayout(ctx).apply {
-            addView(
-                input,
-                LayoutHelper.createFrame(
-                    LayoutHelper.MATCH_PARENT,
-                    LayoutHelper.WRAP_CONTENT,
-                    Gravity.FILL_HORIZONTAL,
-                    20f,
-                    8f,
-                    20f,
-                    4f
-                )
-            )
+            val lp = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.FILL_HORIZONTAL
+            ).apply {
+                setMargins(dp(20f), dp(8f), dp(20f), dp(4f))
+            }
+            addView(input, lp)
         }
         AlertDialog.Builder(ctx, resourceProvider)
             .setTitle("Будь-яка Telegram NFT")
