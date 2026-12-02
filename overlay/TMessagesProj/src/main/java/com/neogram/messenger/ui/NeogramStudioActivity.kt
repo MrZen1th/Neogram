@@ -66,6 +66,7 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         ANIM_PRESET,
         LIQUID_TEXT,
         PERF_MODE,
+        POWER_SAVER,
         // 3. Приватність та Супер-Функції
         LOCAL_NFT_PREMIUM,
         GHOST_MODE,
@@ -192,14 +193,24 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         items.add(
             uButton(
                 StudioItem.PERF_MODE,
-                "Оптимізація під пристрій",
+                "Профіль продуктивності",
                 icon = R.drawable.msg_speed,
                 value = perfName,
                 subtext = NeogramPerformanceEngine.getDeviceTierSummary(),
                 searchable = false
             )
         )
-        items.add(UItem.asShadow("У режимі «Авто» Neogram сам підлаштовує ефекти, щоб працювати плавно навіть на слабких телефонах."))
+        items.add(
+            uCheck(
+                StudioItem.POWER_SAVER,
+                "Енергозбереження (працює в обох профілях)",
+                NeogramConfig.powerSaverEnabled,
+                subtext = "Вимикає анімовані стікери, емодзі, автозапуск відео/GIF, частинки та важкий блюр",
+                icon = R.drawable.msg_speed,
+                searchable = false
+            )
+        )
+        items.add(UItem.asShadow("Обери «Легкий» для слабких телефонів або «Ідеал» для флагманів 120Hz. Енергозбереження працює окремо в будь-якому з цих профілів."))
 
         // 3. ПРИВАТНІСТЬ ТА СУПЕР-ФУНКЦІЇ
         val stats = NeogramHistoryDB.getStats()
@@ -379,8 +390,18 @@ class NeogramStudioActivity : BasePreferencesActivity() {
             }
             StudioItem.LIQUID_TEXT -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.liquidTextAnim = it }
             StudioItem.PERF_MODE -> {
-                showListDialog(item, NeogramPerformanceEngine.PERF_MODE_NAMES, "Оптимізація продуктивності", NeogramConfig.performanceMode) { idx ->
+                showListDialog(item, NeogramPerformanceEngine.PERF_MODE_NAMES, "Профіль продуктивності", NeogramConfig.performanceMode) { idx ->
                     NeogramConfig.performanceMode = idx
+                    NeogramGlassEngine.applyOnePlus120Hz(parentActivity)
+                    heroBanner.refresh()
+                    parentLayout?.rebuildFragments(0)
+                }
+            }
+            StudioItem.POWER_SAVER -> {
+                toggleBooleanSettingAndRefresh(item) {
+                    NeogramPerformanceEngine.applyPowerSaverState(it)
+                    NeogramGlassEngine.applyOnePlus120Hz(parentActivity)
+                    heroBanner.refresh()
                     parentLayout?.rebuildFragments(0)
                 }
             }
@@ -541,8 +562,13 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         }
 
         fun refresh() {
-            val ghostTxt = if (NeogramConfig.ghostModeEnabled) "Ghost ON" else "Ghost OFF"
-            val modeTxt = if (NeogramPerformanceEngine.isEcoActive()) "Eco" else "120Hz"
+            val lvl = NeogramConfig.effectiveGhostModeLevel()
+            val ghostTxt = if (lvl > 0) "Ghost $lvl" else "Ghost OFF"
+            val modeTxt = when {
+                NeogramConfig.powerSaverEnabled -> "Eco Saver"
+                NeogramConfig.performanceMode == NeogramPerformanceEngine.MODE_IDEAL -> "Ідеал 120Hz"
+                else -> "Легкий"
+            }
             subtitleView.text = "v${BuildVars.BUILD_VERSION_STRING}  ·  Liquid Glass  ·  $modeTxt  ·  $ghostTxt"
             invalidate()
         }

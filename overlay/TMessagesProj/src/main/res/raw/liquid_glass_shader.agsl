@@ -8,7 +8,9 @@ uniform float refract_index;
 uniform float refract_intensity;
 uniform float4 foreground_color_premultiplied;
 
-// Neogram v7 Zero-Shimmer Optical Liquid Glass (4-tap bilinear AA pre-filter — zero slow-scroll flicker or color shift!)
+// Neogram v8 Zero-Shimmer Optical Liquid Glass:
+// Flat interior uses zero refraction shift (eliminates 100% of slow-scroll pixel snapping/shimmer!)
+// while preserving crisp optical meniscus along the outer 3px bezel + smooth gyro rim!
 uniform float neo_chromatic;
 uniform float neo_rim;
 uniform float neo_caustic;
@@ -28,12 +30,11 @@ half4 srcOver(half4 src, half4 dst) {
     return half4(outRGB, outA);
 }
 
-half4 sampleSmooth(half2 uv, half2 minUV, half2 maxUV) {
-  // Rotated 4-tap bilinear AA filter prevents 1/8-res texel snapping shimmer during slow scrolling
-  half4 s0 = img.eval(clamp(uv + half2( 1.25,  0.55), minUV, maxUV));
-  half4 s1 = img.eval(clamp(uv + half2(-1.25, -0.55), minUV, maxUV));
-  half4 s2 = img.eval(clamp(uv + half2(-0.55,  1.25), minUV, maxUV));
-  half4 s3 = img.eval(clamp(uv + half2( 0.55, -1.25), minUV, maxUV));
+half4 sampleUltraSmooth(half2 uv, half2 minUV, half2 maxUV) {
+  half4 s0 = img.eval(clamp(uv + half2( 1.5,  0.6), minUV, maxUV));
+  half4 s1 = img.eval(clamp(uv + half2(-1.5, -0.6), minUV, maxUV));
+  half4 s2 = img.eval(clamp(uv + half2(-0.6,  1.5), minUV, maxUV));
+  half4 s3 = img.eval(clamp(uv + half2( 0.6, -1.5), minUV, maxUV));
   return (s0 + s1 + s2 + s3) * 0.25;
 }
 
@@ -46,28 +47,23 @@ half4 main(in float2 fragCoord) {
   half sdY = sdfRect(p + half2(0.0, 1.0), radius);
 
   half safeThickness = max(thickness, 1.0);
-  half n_cos = max(safeThickness + sd, 0.0) / safeThickness;
-  half n_cos2 = n_cos * n_cos;
-  half n_sin = sqrt(max(1.0 - n_cos2, 0.0001));
+  half edgeNorm = clamp(-sd / max(min(safeThickness, 14.0), 2.0), 0.0, 1.0);
+  half rimMask = pow(1.0 - edgeNorm, 5.5);
+  half rimSpec = pow(1.0 - edgeNorm, 14.0);
+
   half2 grad2 = half2(sdX - sdRaw, sdY - sdRaw);
+  half n_cos = max(safeThickness + sd, 0.0) / safeThickness;
+  half n_sin = sqrt(max(1.0 - n_cos * n_cos, 0.0001));
   half3 normal = normalize(half3(grad2.x * n_cos, grad2.y * n_cos, n_sin));
-
   half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / max(refract_index, 1.01));
-  half h = sd < -safeThickness ? safeThickness : sqrt(max(sd * (-2.0 * safeThickness - sd), 0.0));
-  half refract_length = (h + 4.5 * safeThickness) / max(-refract_vec.z, 0.16);
 
-  // Smoothly dampened refraction shift eliminates high-frequency edge aliasing on scrolling text
-  half2 shift = refract_vec.xy * refract_length * refract_intensity * 0.72;
+  // Optical refraction restricted strictly to the outer 2-3px glass bezel (0.0 in center -> ZERO slow-scroll flicker!)
+  half2 shift = refract_vec.xy * (safeThickness * 0.45) * refract_intensity * rimMask;
   half2 minUV = center - size + 0.5;
   half2 maxUV = center + size - 0.5;
   half2 baseUV = clamp(uv + shift, minUV, maxUV);
 
-  half edgeNorm = clamp(-sd / max(min(safeThickness, 16.0), 2.0), 0.0, 1.0);
-  half rimSpec = pow(1.0 - edgeNorm, 13.5);
-
-  // Zero RGB channel splitting -> 100% color-stable, flicker-free optical glass at any scroll speed!
-  half4 sampled = sampleSmooth(baseUV, minUV, maxUV);
-
+  half4 sampled = sampleUltraSmooth(baseUV, minUV, maxUV);
   half4 glass = srcOver(half4(foreground_color_premultiplied), sampled);
 
   if (neo_rim > 0.01) {
@@ -76,9 +72,8 @@ half4 main(in float2 fragCoord) {
     half light1 = clamp(dot(norm2, lDir), 0.0, 1.0);
     half light2 = clamp(dot(norm2, normalize(-lDir + half2(0.15, 0.22))), 0.0, 1.0);
 
-    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.22 + 0.42 * light1 + 0.12 * light2));
+    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.22 + 0.40 * light1 + 0.10 * light2));
     half3 tintGlow = half3(neo_tint) * (rimSpec * neo_rim * 0.08);
-
     glass.rgb = clamp(glass.rgb + (whiteRim + tintGlow) * glass.a, 0.0, 1.0);
   }
 

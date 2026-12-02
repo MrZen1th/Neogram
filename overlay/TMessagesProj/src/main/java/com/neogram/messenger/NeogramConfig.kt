@@ -80,11 +80,11 @@ object NeogramConfig {
         "Власний текст"
     )
 
-    // --- First boot defaults (v7 = Zero-Shimmer Glass + Direct Push Socket + 3-Mode Ghost + Fixed Anti-Delete + Local NFT Premium) ---
+    // --- First boot defaults (v8 = Zero-Shimmer Glass + Private Topics Vault 5874981276 + 3-Mode Ghost + Visual NFT Grid + 2 Profiles + Power Saver) ---
     @JvmStatic
     var initializedDefaults: Boolean
-        get() = getPrefs().getBoolean("initialized_defaults_v7", false)
-        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v7", v).apply()
+        get() = getPrefs().getBoolean("initialized_defaults_v8", false)
+        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v8", v).apply()
 
     /** Global Neogram geometric bold Ukrainian font (Exo 2 SemiBold / Bold) across entire app */
     @JvmStatic
@@ -371,11 +371,71 @@ object NeogramConfig {
         get() = getPrefs().getBoolean("transition_motion_blur", true)
         set(v) = getPrefs().edit().putBoolean("transition_motion_blur", v).apply()
 
-    /** Performance mode: 0=Auto, 1=Max 120Hz, 2=Eco (weak devices) */
+    /** Performance profile: 0=Легкий (weak devices), 1=Ідеал (120Hz flagship) */
     @JvmStatic
     var performanceMode: Int
-        get() = getPrefs().getInt("performance_mode", 0)
-        set(v) = getPrefs().edit().putInt("performance_mode", v.coerceIn(0, 2)).apply()
+        get() = getPrefs().getInt("performance_mode_v8", if (NeogramPerformanceEngine.isDeviceLowEnd()) 0 else 1).coerceIn(0, 1)
+        set(v) = getPrefs().edit().putInt("performance_mode_v8", v.coerceIn(0, 1)).apply()
+
+    /** Independent Power Saver (works inside BOTH Легкий & Ідеал profiles — disables stickers/emoji/video autoplay!) */
+    @JvmStatic
+    var powerSaverEnabled: Boolean
+        get() = getPrefs().getBoolean("power_saver_enabled", false)
+        set(v) = getPrefs().edit().putBoolean("power_saver_enabled", v).apply()
+
+    // =========================================================================
+    // 3B. PRIVATE FORUM/TOPICS VAULT GROUP (Auto-forward deleted messages by Folder!)
+    // =========================================================================
+    @JvmStatic
+    var vaultGroupEnabled: Boolean
+        get() = getPrefs().getBoolean("vault_group_enabled", true)
+        set(v) = getPrefs().edit().putBoolean("vault_group_enabled", v).apply()
+
+    @JvmStatic
+    var vaultGroupId: Long
+        get() = getPrefs().getLong("vault_group_id", 5874981276L)
+        set(v) = getPrefs().edit().putLong("vault_group_id", v).apply()
+
+    @JvmStatic
+    var vaultGroupByFolders: Boolean
+        get() = getPrefs().getBoolean("vault_group_by_folders", true)
+        set(v) = getPrefs().edit().putBoolean("vault_group_by_folders", v).apply()
+
+    @JvmStatic
+    var vaultGroupSaveGroups: Boolean
+        get() = getPrefs().getBoolean("vault_group_save_groups", true)
+        set(v) = getPrefs().edit().putBoolean("vault_group_save_groups", v).apply()
+
+    @JvmStatic
+    var vaultGroupSaveDMs: Boolean
+        get() = getPrefs().getBoolean("vault_group_save_dms", true)
+        set(v) = getPrefs().edit().putBoolean("vault_group_save_dms", v).apply()
+
+    @JvmStatic
+    var vaultGroupSaveChannels: Boolean
+        get() = getPrefs().getBoolean("vault_group_save_channels", false)
+        set(v) = getPrefs().edit().putBoolean("vault_group_save_channels", v).apply()
+
+    @JvmStatic
+    fun getCachedTopicId(vaultDialogId: Long, title: String): Int {
+        return getPrefs().getInt("vault_topic_${vaultDialogId}_${title.lowercase()}", 0)
+    }
+
+    @JvmStatic
+    fun setCachedTopicId(vaultDialogId: Long, title: String, topicId: Int) {
+        if (topicId > 0) {
+            getPrefs().edit().putInt("vault_topic_${vaultDialogId}_${title.lowercase()}", topicId).apply()
+        }
+    }
+
+    @JvmStatic
+    fun clearCachedTopics() {
+        val ed = getPrefs().edit()
+        for (k in getPrefs().all.keys) {
+            if (k.startsWith("vault_topic_")) ed.remove(k)
+        }
+        ed.apply()
+    }
 
     // =========================================================================
     // 5. CHAT & POWER CUSTOMIZATIONS

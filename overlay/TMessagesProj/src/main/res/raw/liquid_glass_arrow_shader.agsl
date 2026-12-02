@@ -1,4 +1,4 @@
-// Neogram v7 Zero-Shimmer Crystal Glass Arrow Shader (4-tap AA pre-filter, zero color shift!)
+// Neogram v8 Zero-Shimmer Crystal Glass Arrow Shader (Rim-only refraction, 0% slow-scroll flicker!)
 uniform shader img;
 
 uniform float2 center;
@@ -72,11 +72,11 @@ half4 srcOver(half4 src, half4 dst) {
     return half4(outRGB, outA);
 }
 
-half4 sampleSmooth(float2 uv, float2 minUV, float2 maxUV) {
-  half4 s0 = img.eval(clamp(uv + float2( 1.25,  0.55), minUV, maxUV));
-  half4 s1 = img.eval(clamp(uv + float2(-1.25, -0.55), minUV, maxUV));
-  half4 s2 = img.eval(clamp(uv + float2(-0.55,  1.25), minUV, maxUV));
-  half4 s3 = img.eval(clamp(uv + float2( 0.55, -1.25), minUV, maxUV));
+half4 sampleUltraSmooth(float2 uv, float2 minUV, float2 maxUV) {
+  half4 s0 = img.eval(clamp(uv + float2( 1.5,  0.6), minUV, maxUV));
+  half4 s1 = img.eval(clamp(uv + float2(-1.5, -0.6), minUV, maxUV));
+  half4 s2 = img.eval(clamp(uv + float2(-0.6,  1.5), minUV, maxUV));
+  half4 s3 = img.eval(clamp(uv + float2( 0.6, -1.5), minUV, maxUV));
   return (s0 + s1 + s2 + s3) * 0.25;
 }
 
@@ -89,32 +89,29 @@ half4 main(in float2 fragCoord) {
   half sdY = sdShape(p + float2(0.0, 1.0));
 
   half safeThickness = max(thickness, 1.0);
-  half n_cos = max(safeThickness + sd, 0.0) / safeThickness;
-  half n_cos2 = n_cos * n_cos;
-  half n_sin = sqrt(max(1.0 - n_cos2, 0.0001));
-  half2 grad2 = half2(sdX - sdRaw, sdY - sdRaw);
-  half3 normal = normalize(half3(grad2.x * n_cos, grad2.y * n_cos, n_sin));
+  half edgeNorm = clamp(-sd / max(min(safeThickness, 14.0), 2.0), 0.0, 1.0);
+  half rimMask = pow(1.0 - edgeNorm, 5.5);
+  half rimSpec = pow(1.0 - edgeNorm, 14.0);
 
+  half2 grad2 = half2(sdX - sdRaw, sdY - sdRaw);
+  half n_cos = max(safeThickness + sd, 0.0) / safeThickness;
+  half n_sin = sqrt(max(1.0 - n_cos * n_cos, 0.0001));
+  half3 normal = normalize(half3(grad2.x * n_cos, grad2.y * n_cos, n_sin));
   half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / max(refract_index, 1.01));
-  half h = sd < -safeThickness ? safeThickness : sqrt(max(sd * (-2.0 * safeThickness - sd), 0.0));
-  half refract_length = (h + 4.5 * safeThickness) / max(-refract_vec.z, 0.16);
 
   float2 tip = arrow_axis.zw * arrow.x;
   float2 minUV = center - size + 0.5 + min(tip, 0.0);
   float2 maxUV = center + size - 0.5 + max(tip, 0.0);
-  float2 baseUV = clamp(uv + refract_vec.xy * refract_length * refract_intensity * 0.72, minUV, maxUV);
+  float2 baseUV = clamp(uv + float2(refract_vec.xy) * float(safeThickness * 0.45 * refract_intensity * rimMask), minUV, maxUV);
 
-  half edgeNorm = clamp(-sd / max(min(safeThickness, 16.0), 2.0), 0.0, 1.0);
-  half rimSpec = pow(1.0 - edgeNorm, 13.5);
-
-  half4 sampled = sampleSmooth(baseUV, minUV, maxUV);
+  half4 sampled = sampleUltraSmooth(baseUV, minUV, maxUV);
   half4 glass = srcOver(half4(foreground_color_premultiplied), sampled);
 
   if (neo_rim > 0.01) {
     half2 norm2 = normalize(grad2 + half2(0.0001, 0.0001));
     half2 lDir = normalize(half2(neo_light) + half2(0.0001, 0.0001));
     half light1 = clamp(dot(norm2, lDir), 0.0, 1.0);
-    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.22 + 0.42 * light1));
+    half3 whiteRim = half3(0.96, 0.98, 1.0) * (rimSpec * neo_rim * (0.22 + 0.40 * light1));
     half3 tintGlow = half3(neo_tint) * (rimSpec * neo_rim * 0.08);
     glass.rgb = clamp(glass.rgb + (whiteRim + tintGlow) * glass.a, 0.0, 1.0);
   }

@@ -180,6 +180,14 @@ def main():
         required=True,
         label="ConnectionsManager Ghost Mode interceptor",
     )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java",
+        "                    PluginsHooks.PostRequestResult postHookResult = hooks.executePostRequestHook(requestName, currentAccount, resp, error);",
+        "                    com.neogram.messenger.NeogramGhostController.onRequestCompleted(currentAccount, finalObject);\n"
+        "                    PluginsHooks.PostRequestResult postHookResult = hooks.executePostRequestHook(requestName, currentAccount, resp, error);",
+        required=True,
+        label="ConnectionsManager Ghost Mode Mode-3 post-ack offline enforcement",
+    )
 
     # 4. MessagesStorage.java — Bulletproof Anti-Delete (allows YOUR manual deletes, catches 100% of remote deletes + live UI badge refresh!)
     patch_once(
@@ -208,7 +216,10 @@ def main():
         "                                if (neoBuf != null) {\n"
         "                                    try {\n"
         "                                        TLRPC.Message neoMsg = TLRPC.Message.TLdeserialize(neoBuf, neoBuf.readInt32(false), false);\n"
-        "                                        if (neoMsg != null && neoMsg.message != null) neoPreview = neoMsg.message;\n"
+        "                                        if (neoMsg != null) {\n"
+        "                                            if (neoMsg.message != null) neoPreview = neoMsg.message;\n"
+        "                                            com.neogram.messenger.NeogramVaultGroup.archiveDeletedMessageToGroup(currentAccount, neoDid, neoMsg);\n"
+        "                                        }\n"
         "                                    } catch (Throwable ignore) {}\n"
         "                                    neoBuf.reuse();\n"
         "                                }\n"
@@ -306,7 +317,7 @@ def main():
         "TMessagesProj/src/main/java/org/telegram/utils/glass/GlassEngine.java",
         "        final boolean isBlurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);\n"
         "        final boolean isLiquidGlassEnabled = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);",
-        "        final boolean neoForce = com.neogram.messenger.NeogramConfig.getLiquidGlassEverywhere() && com.neogram.messenger.NeogramConfig.getGlassForceAlwaysOn();\n"
+        "        final boolean neoForce = com.neogram.messenger.NeogramConfig.getLiquidGlassEverywhere() && com.neogram.messenger.NeogramConfig.getGlassForceAlwaysOn() && !com.neogram.messenger.NeogramPerformanceEngine.isPowerSaverActive();\n"
         "        final boolean isBlurEnabled = neoForce || LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);\n"
         "        final boolean isLiquidGlassEnabled = neoForce || LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);",
         required=True,
@@ -635,7 +646,7 @@ def main():
         "        if (entering != null) {\n"
         "            entering.setTranslationX(open ? distance - slide : slide - distance);\n"
         "            entering.setAlpha(open ? fade(clamped, ENTER_FADE_IN_OFFSET, ENTER_FADE_IN_DURATION) : 1f);\n"
-        "            com.neogram.messenger.NeogramMotionEngine.resetDepthScale(entering);\n"
+        "            com.neogram.messenger.NeogramMotionEngine.applyEnteringGlide(entering, open ? clamped : 1f - clamped);\n"
         "        }\n"
         "        if (exiting != null) {\n"
         "            exiting.setTranslationX(open ? -slide : slide);\n"
@@ -1096,7 +1107,24 @@ def main():
         label="MessagesController.putUser local Premium & NFT Collectible overlay",
     )
 
-    print("=== All Neogram v7 (Direct Push + 100% Anti-Delete + 3-Mode Ghost + Local NFT Premium + Zero-Shimmer Glass) patches applied cleanly! ===")
+    # 36. LiteMode.java — Independent Power Saver toggle (works inside BOTH Легкий & Ідеал profiles!)
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/LiteMode.java",
+        "        if (!ignorePowerSaving) {\n"
+        "            if (powerSaverFollowSystem) {",
+        "        if (!ignorePowerSaving) {\n"
+        "            if (com.neogram.messenger.NeogramPerformanceEngine.isPowerSaverActive()) {\n"
+        "                if (!lastPowerSaverApplied) {\n"
+        "                    onPowerSaverApplied(lastPowerSaverApplied = true);\n"
+        "                }\n"
+        "                return PRESET_POWER_SAVER;\n"
+        "            }\n"
+        "            if (powerSaverFollowSystem) {",
+        required=True,
+        label="LiteMode independent Neogram Power Saver hook",
+    )
+
+    print("=== All Neogram v8 (Zero-Shimmer Glass + Private Topics Vault + Fixed 3-Mode Ghost + Visual NFT Grid + 2 Profiles & Power Saver) patches applied cleanly! ===")
 
 
 if __name__ == "__main__":

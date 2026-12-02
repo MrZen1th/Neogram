@@ -86,9 +86,10 @@ object NeogramGhostController {
             val mode = NeogramConfig.effectiveGhostModeLevel()
 
             // 1. Hide Online Status (account.updateStatus -> force offline = true)
+            // Mode 1 (LIGHT): allows normal online status so it feels distinct; Modes 2 & 3 hide online!
             val blockOnline = when (mode) {
                 MODE_TOTAL -> true
-                MODE_STRICT, MODE_LIGHT -> NeogramConfig.ghostHideOnline
+                MODE_STRICT -> NeogramConfig.ghostHideOnline
                 else -> NeogramConfig.ghostAlwaysOffline
             }
             if (blockOnline &&
@@ -191,18 +192,43 @@ object NeogramGhostController {
                         }, 120)
                     }
                 } else if (mode == MODE_STRICT) {
-                    // Mode 2 (STRICT): Do NOT mark read; drop back offline shortly after sending
-                    AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 450)
+                    // Mode 2 (STRICT): Never mark read even after reply/reaction; keep normal online behavior
+                    if (NeogramConfig.ghostHideOnline) {
+                        AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 600)
+                    }
                 } else if (mode == MODE_TOTAL) {
-                    // Mode 3 (TOTAL): Never read, never online — double-tap forced offline immediately!
-                    AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 150)
-                    AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 900)
+                    // Mode 3 (TOTAL): Never read, never online — immediate + post-callback offline=true!
+                    AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 80)
                 }
             }
         } catch (t: Throwable) {
             FileLog.e("NeogramGhostController.filterOutgoingRequest", t)
         }
         return request
+    }
+
+    /**
+     * Called in ConnectionsManager.sendRequestInternal right when the server acknowledges a request!
+     * In Mode 3 (TOTAL STEALTH), Telegram's server sets online=true for ~5s whenever it processes
+     * sendMessage/sendMedia/sendReaction — firing offline=true right AFTER delivery kills that instantly!
+     */
+    @JvmStatic
+    fun onRequestCompleted(currentAccount: Int, request: TLObject?) {
+        if (request == null) return
+        if (NeogramConfig.effectiveGhostModeLevel() != MODE_TOTAL) return
+        val simple = request.javaClass.simpleName
+        if (simple == "TL_messages_sendMessage" ||
+            simple == "TL_messages_sendMedia" ||
+            simple == "TL_messages_sendMultiMedia" ||
+            simple == "TL_messages_forwardMessages" ||
+            simple == "TL_messages_sendInlineBotResult" ||
+            simple == "TL_messages_sendReaction" ||
+            simple == "TL_messages_sendPaidReaction"
+        ) {
+            sendOfflineNow(currentAccount)
+            AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 600)
+            AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 1800)
+        }
     }
 
     @JvmStatic

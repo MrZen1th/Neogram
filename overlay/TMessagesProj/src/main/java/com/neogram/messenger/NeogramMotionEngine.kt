@@ -15,55 +15,68 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * Neogram v5 Hyper-Fluid 120Hz Spring & Cinematic Motion Blur Engine!
- * - GPU RenderEffect optical motion blur on chat open/close transitions (auto-disabled on weak devices!)
- * - Silky 120Hz Spring transitions, tactile liquid press-squish, staggered cascade & spring dialogs
+ * Neogram v8 Flagship 120Hz Spring, 3D Depth-Zoom, Message Glide & GPU Motion Blur Engine!
+ *  - Noticeably richer, genuinely fluid flagship animations (NOT boring default linear Telegram slides!)
+ *  - Auto-scales down to crisp zero-overhead transitions in "Легкий" or "Енергозбереження" mode!
  */
 object NeogramMotionEngine {
 
-    private val fluidInterpolator = PathInterpolator(0.16f, 1.0f, 0.30f, 1.0f)
+    private val fluidInterpolator = PathInterpolator(0.16f, 1.0f, 0.28f, 1.0f)
+    private val springOvershootInterpolator = PathInterpolator(0.20f, 1.08f, 0.30f, 1.0f)
     private val pressedMap = WeakHashMap<RecyclerView, WeakReference<View>>()
 
     @JvmStatic
-    fun getTransitionStiffness(): Float = when (NeogramConfig.animPreset) {
-        0 -> 340f // Ultra Fluid 120Hz
-        1 -> 265f // iOS Velvet Spring
-        2 -> 520f // Hyper Snappy
-        3 -> 215f // Velvet Cinema
-        else -> 340f
+    fun getTransitionStiffness(): Float {
+        if (NeogramPerformanceEngine.isEcoActive()) return 540f
+        return when (NeogramConfig.animPreset) {
+            0 -> 305f // Ultra Fluid 120Hz (silky flagship spring)
+            1 -> 245f // iOS Velvet Spring
+            2 -> 480f // Hyper Snappy
+            3 -> 195f // Velvet Cinema
+            else -> 305f
+        }
     }
 
     @JvmStatic
-    fun getTransitionDamping(): Float = when (NeogramConfig.animPreset) {
-        0 -> 0.87f
-        1 -> 0.82f
-        2 -> 0.94f
-        3 -> 0.80f
-        else -> 0.87f
+    fun getTransitionDamping(): Float {
+        if (NeogramPerformanceEngine.isEcoActive()) return 0.96f
+        return when (NeogramConfig.animPreset) {
+            0 -> 0.84f
+            1 -> 0.78f
+            2 -> 0.92f
+            3 -> 0.76f
+            else -> 0.84f
+        }
     }
 
     @JvmStatic
     fun scaleDuration(baseMs: Float): Float {
-        return (baseMs * NeogramConfig.animSpeedScale).coerceIn(120f, 750f)
+        if (NeogramPerformanceEngine.isEcoActive()) return (baseMs * 0.72f).coerceIn(90f, 320f)
+        return (baseMs * NeogramConfig.animSpeedScale * 1.12f).coerceIn(150f, 750f)
     }
 
     /**
-     * Apply silky 120Hz 3D depth scale + optional GPU cinematic motion blur on background screen
-     * while entering or swiping out of a chat!
+     * Flagship 120Hz 3D Depth-Zoom + GPU Motion Blur on the background screen during chat enter/exit!
+     * Also adds subtle tactile spring zoom on the entering screen when Ideal 120Hz is active.
      */
     @JvmStatic
     fun applyDepthScale(backView: View?, progress: Float) {
         if (backView == null) return
+        if (NeogramPerformanceEngine.isEcoActive()) {
+            resetDepthScale(backView)
+            return
+        }
         val p = progress.coerceIn(0f, 1f)
         if (NeogramConfig.depthParallaxAnim) {
-            val scale = 0.955f + 0.045f * p
+            // Noticeable, super-fluid iOS/HyperOS 3D depth zoom (0.935 -> 1.0)
+            val scale = 0.935f + 0.065f * p
             backView.scaleX = scale
             backView.scaleY = scale
+            backView.alpha = 0.78f + 0.22f * p
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && NeogramPerformanceEngine.shouldUseTransitionBlur()) {
             try {
-                // Smooth bell-like depth blur: max ~7.5dp when chat covers screen, 0dp when fully visible!
-                val blurDp = (1f - p) * 7.5f
+                val blurDp = (1f - p) * 8.5f
                 if (blurDp > 0.35f) {
                     val px = dpf2(blurDp)
                     backView.setRenderEffect(RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP))
@@ -75,16 +88,63 @@ object NeogramMotionEngine {
         }
     }
 
+    /**
+     * Subtle silky scale-in reveal on the entering chat screen (0.975 -> 1.0) for true flagship feel!
+     */
+    @JvmStatic
+    fun applyEnteringGlide(enteringView: View?, progress: Float) {
+        if (enteringView == null) return
+        if (NeogramPerformanceEngine.isEcoActive() || !NeogramConfig.depthParallaxAnim) {
+            resetDepthScale(enteringView)
+            return
+        }
+        val p = progress.coerceIn(0f, 1f)
+        val scale = 0.978f + 0.022f * p
+        enteringView.scaleX = scale
+        enteringView.scaleY = scale
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                enteringView.setRenderEffect(null)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     @JvmStatic
     fun resetDepthScale(view: View?) {
         if (view == null) return
         if (view.scaleX != 1f) view.scaleX = 1f
         if (view.scaleY != 1f) view.scaleY = 1f
+        if (view.alpha != 1f) view.alpha = 1f
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
                 view.setRenderEffect(null)
             } catch (_: Throwable) {
             }
+        }
+    }
+
+    /**
+     * Silky 120Hz spring bubble entrance for newly appearing/sent messages inside a chat!
+     */
+    @JvmStatic
+    fun animateMessageAppear(view: View?) {
+        if (view == null || NeogramPerformanceEngine.isEcoActive() || !NeogramConfig.cascadeListAnim) return
+        try {
+            view.animate().cancel()
+            view.alpha = 0f
+            view.translationY = dpf2(20f)
+            view.scaleX = 0.93f
+            view.scaleY = 0.93f
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration((290L * NeogramConfig.animSpeedScale).toLong().coerceIn(180L, 420L))
+                .setInterpolator(springOvershootInterpolator)
+                .start()
+        } catch (_: Throwable) {
         }
     }
 
@@ -98,7 +158,7 @@ object NeogramMotionEngine {
                     if (child != null && child.isClickable && child.height in 40..(rv.height * 3 / 4)) {
                         releasePressed(rv)
                         pressedMap[rv] = WeakReference(child)
-                        animateSpringScale(child, 0.972f, stiffness = 560f, damping = 0.82f)
+                        animateSpringScale(child, 0.968f, stiffness = 520f, damping = 0.80f)
                     }
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -116,11 +176,11 @@ object NeogramMotionEngine {
 
     private fun releasePressed(rv: RecyclerView) {
         val prev = pressedMap.remove(rv)?.get() ?: return
-        animateSpringScale(prev, 1.0f, stiffness = 320f, damping = 0.66f)
+        animateSpringScale(prev, 1.0f, stiffness = 300f, damping = 0.62f)
     }
 
     @JvmStatic
-    fun animateSpringScale(view: View, target: Float, stiffness: Float = 360f, damping: Float = 0.70f) {
+    fun animateSpringScale(view: View, target: Float, stiffness: Float = 340f, damping: Float = 0.68f) {
         try {
             val sx = SpringAnimation(view, DynamicAnimation.SCALE_X, target).apply {
                 spring = SpringForce(target).setStiffness(stiffness).setDampingRatio(damping)
@@ -141,24 +201,24 @@ object NeogramMotionEngine {
         if (rv == null || !NeogramConfig.cascadeListAnim || NeogramPerformanceEngine.isEcoActive()) return
         rv.post {
             try {
-                val count = rv.childCount.coerceAtMost(12)
-                val shiftPx = dpf2(18f)
-                val baseDur = (340L * NeogramConfig.animSpeedScale).toLong().coerceIn(200L, 520L)
+                val count = rv.childCount.coerceAtMost(14)
+                val shiftPx = dpf2(24f)
+                val baseDur = (360L * NeogramConfig.animSpeedScale).toLong().coerceIn(220L, 520L)
                 for (i in 0 until count) {
                     val child = rv.getChildAt(i) ?: continue
                     child.animate().cancel()
                     child.alpha = 0f
                     child.translationY = shiftPx
-                    child.scaleX = 0.975f
-                    child.scaleY = 0.975f
+                    child.scaleX = 0.955f
+                    child.scaleY = 0.955f
                     child.animate()
                         .alpha(1f)
                         .translationY(0f)
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setStartDelay((i * 18L).coerceAtMost(200L))
+                        .setStartDelay((i * 22L).coerceAtMost(240L))
                         .setDuration(baseDur)
-                        .setInterpolator(fluidInterpolator)
+                        .setInterpolator(springOvershootInterpolator)
                         .start()
                 }
             } catch (_: Throwable) {
@@ -168,17 +228,17 @@ object NeogramMotionEngine {
 
     @JvmStatic
     fun animateDialogPopIn(decorView: View?) {
-        if (decorView == null || !NeogramConfig.dialogSpringAnim) return
+        if (decorView == null || !NeogramConfig.dialogSpringAnim || NeogramPerformanceEngine.isEcoActive()) return
         try {
             decorView.alpha = 0f
-            decorView.scaleX = 0.90f
-            decorView.scaleY = 0.90f
+            decorView.scaleX = 0.86f
+            decorView.scaleY = 0.86f
             decorView.animate()
                 .alpha(1f)
-                .setDuration((200L * NeogramConfig.animSpeedScale).toLong().coerceIn(120L, 300L))
+                .setDuration((210L * NeogramConfig.animSpeedScale).toLong().coerceIn(130L, 300L))
                 .setInterpolator(fluidInterpolator)
                 .start()
-            animateSpringScale(decorView, 1.0f, stiffness = 360f, damping = 0.74f)
+            animateSpringScale(decorView, 1.0f, stiffness = 330f, damping = 0.70f)
         } catch (_: Throwable) {
         }
     }

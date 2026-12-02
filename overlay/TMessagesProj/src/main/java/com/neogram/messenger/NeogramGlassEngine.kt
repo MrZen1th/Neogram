@@ -119,17 +119,26 @@ object NeogramGlassEngine {
             uploadSpeedBoost = true
             showIdAndDc = 1
             customSavePath = "Neogram"
-            // Sync Neogram v7 defaults: Pure Black default (0), Zero-Shimmer Optical Glass,
-            // Direct Background Push Socket, Cinematic Motion Blur & Auto Performance Optimization
+            // Sync Neogram v8 defaults: Pure Black default (0), Zero-Shimmer Optical Glass,
+            // Direct Background Push Socket, 2 Clean Profiles (Легкий / Ідеал 120Hz) + Private Topics Vault 5874981276
             NeogramConfig.backdropTheme = 0
             NeogramConfig.glassOpacity = 0.34f
-            NeogramConfig.glassRefraction = 0.85f
+            NeogramConfig.glassRefraction = 0.65f
             NeogramConfig.glassChromatic = 0.0f
             NeogramConfig.glassRimGlow = 0.85f
             NeogramConfig.glassBubbleAlpha = 0.62f
             NeogramConfig.liquidTextAnim = true
             NeogramConfig.transitionMotionBlur = true
-            NeogramConfig.performanceMode = NeogramPerformanceEngine.MODE_AUTO
+            NeogramConfig.performanceMode = if (NeogramPerformanceEngine.isDeviceLowEnd()) {
+                NeogramPerformanceEngine.MODE_LITE
+            } else {
+                NeogramPerformanceEngine.MODE_IDEAL
+            }
+            NeogramConfig.powerSaverEnabled = false
+            NeogramConfig.vaultGroupEnabled = true
+            if (NeogramConfig.vaultGroupId == 0L) {
+                NeogramConfig.vaultGroupId = 5874981276L
+            }
             NeogramConfig.initializedDefaults = true
             ensureDirectPushConnection()
         } catch (t: Throwable) {
@@ -171,10 +180,18 @@ object NeogramGlassEngine {
      */
     @JvmStatic
     fun applyOnePlus120Hz(activity: Activity?) {
-        if (activity == null || !NeogramConfig.force120Hz) return
+        if (activity == null) return
         try {
             val window = activity.window ?: return
             val lp = window.attributes
+            if (!NeogramConfig.force120Hz || NeogramPerformanceEngine.isPowerSaverActive() || NeogramConfig.performanceMode == NeogramPerformanceEngine.MODE_LITE) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    lp.preferredDisplayModeId = 0
+                }
+                lp.preferredRefreshRate = 0f
+                window.attributes = lp
+                return
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val display = activity.display
                 if (display != null) {

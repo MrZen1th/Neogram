@@ -115,7 +115,7 @@ object NeogramLiquidTextEngine {
 
     @JvmStatic
     fun beforeDraw(view: EditText?) {
-        if (view == null || !NeogramConfig.liquidTextAnim) return
+        if (view == null || !NeogramConfig.liquidTextAnim || NeogramPerformanceEngine.isEcoActive()) return
         try {
             val editable = view.text ?: return
             val curText = editable.toString()
@@ -187,7 +187,7 @@ object NeogramLiquidTextEngine {
 
     @JvmStatic
     fun afterDraw(view: EditText?, canvas: Canvas?) {
-        if (view == null || canvas == null || !NeogramConfig.liquidTextAnim) return
+        if (view == null || canvas == null || !NeogramConfig.liquidTextAnim || NeogramPerformanceEngine.isEcoActive()) return
         val st = states[view] ?: return
         try {
             val now = System.nanoTime()
@@ -220,7 +220,7 @@ object NeogramLiquidTextEngine {
      */
     @JvmStatic
     fun drawLiquidCursor(view: EditText?, canvas: Canvas?, stockDrawable: Drawable?): Boolean {
-        if (view == null || canvas == null || stockDrawable == null || !NeogramConfig.liquidTextAnim) return false
+        if (view == null || canvas == null || stockDrawable == null || !NeogramConfig.liquidTextAnim || NeogramPerformanceEngine.isEcoActive()) return false
         try {
             val b = stockDrawable.bounds
             if (b.height() <= 2) return false
@@ -293,7 +293,11 @@ object NeogramLiquidTextEngine {
             canvas.drawRoundRect(cursorRect, rad, rad, cursorCorePaint)
 
             if (view.isFocused) {
-                view.postInvalidateOnAnimation()
+                if (moving) {
+                    view.postInvalidateOnAnimation()
+                } else {
+                    view.postInvalidateDelayed(50)
+                }
             }
             return true
         } catch (_: Throwable) {

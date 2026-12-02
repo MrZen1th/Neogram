@@ -196,30 +196,33 @@ object NeogramCrystalRenderer {
 
             val accent = NeogramGlassEngine.getPresetPrimaryAccent()
             val isMono = NeogramConfig.glassPreset == 0 || NeogramConfig.glassPreset == 1 || NeogramConfig.glassPreset == 5
-            val tint = if (isMono) Color.WHITE else ColorUtils.blendARGB(Color.WHITE, accent, 0.22f)
-            val rimStrength = NeogramConfig.glassRimGlow.coerceIn(0.30f, 1.4f)
+            val tint = if (isMono) Color.WHITE else ColorUtils.blendARGB(Color.WHITE, accent, 0.20f)
+            val rimStrength = NeogramConfig.glassRimGlow.coerceIn(0.35f, 1.3f)
 
+            // Crisp subpixel-clean smoked obsidian glass fill (matches the bottom floating dock cleanly — zero muddy texture!)
             pFill.shader = LinearGradient(
                 rf.left, rf.top, rf.left, rf.bottom,
                 intArrayOf(
-                    ColorUtils.setAlphaComponent(tint, (0x24 * a).toInt().coerceIn(0, 62)),
-                    ColorUtils.setAlphaComponent(Color.WHITE, (0x12 * a).toInt().coerceIn(0, 38)),
-                    ColorUtils.setAlphaComponent(Color.WHITE, (0x18 * a).toInt().coerceIn(0, 46))
+                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFF141820.toInt(), tint, 0.14f), (0xC8 * a).toInt().coerceIn(0, 220)),
+                    ColorUtils.setAlphaComponent(0xFF0C0F14.toInt(), (0xB8 * a).toInt().coerceIn(0, 200)),
+                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFF10141C.toInt(), tint, 0.08f), (0xC2 * a).toInt().coerceIn(0, 210))
                 ),
-                floatArrayOf(0f, 0.52f, 1f),
+                floatArrayOf(0f, 0.54f, 1f),
                 Shader.TileMode.CLAMP
             )
             canvas.drawRoundRect(rf, rad, rad, pFill)
 
+            // Clean machined 0.85dp hairline silver rim
+            pRim.strokeWidth = dpf2(0.85f)
             val lx = if (NeogramConfig.glassGyroLight) NeogramGyroLight.lightX else -0.55f
-            val sx = rf.centerX() + lx * rf.width() * 0.50f
-            val ex = rf.centerX() - lx * rf.width() * 0.50f
+            val sx = rf.centerX() + lx * rf.width() * 0.45f
+            val ex = rf.centerX() - lx * rf.width() * 0.45f
             pRim.shader = LinearGradient(
                 sx, rf.top, ex, rf.bottom,
                 intArrayOf(
-                    ColorUtils.setAlphaComponent(tint, (0x6C * a * rimStrength).toInt().coerceIn(0, 165)),
-                    ColorUtils.setAlphaComponent(Color.WHITE, (0x16 * a * rimStrength).toInt().coerceIn(0, 46)),
-                    ColorUtils.setAlphaComponent(Color.WHITE, (0x42 * a * rimStrength).toInt().coerceIn(0, 112))
+                    ColorUtils.setAlphaComponent(tint, (0x72 * a * rimStrength).toInt().coerceIn(0, 175)),
+                    ColorUtils.setAlphaComponent(Color.WHITE, (0x1C * a * rimStrength).toInt().coerceIn(0, 56)),
+                    ColorUtils.setAlphaComponent(Color.WHITE, (0x46 * a * rimStrength).toInt().coerceIn(0, 118))
                 ),
                 floatArrayOf(0f, 0.50f, 1f),
                 Shader.TileMode.CLAMP

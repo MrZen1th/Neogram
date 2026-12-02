@@ -139,18 +139,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v13.2.2-v7-b${{ github.run_number }}"
-          TITLE="Neogram v7 — Android Flagship Edition (Core 13.2.2)"
+          TAG="v13.2.2-v8-b${{ github.run_number }}"
+          TITLE="Neogram v8 — Android Flagship Edition (Core 13.2.2)"
           cat << 'EOF' > release_notes.md
-          ## Neogram v7 — Core 13.2.2 (Android ARM64)
+          ## Neogram v8 — Core 13.2.2 (Android ARM64)
 
-          ### Fixed & Added in v7
-          - **Instant Background Push Socket** — Auto-enables Telegram's direct persistent background push connection (`pushService` + `pushConnection` + `keepAliveService`) plus 1-tap battery optimization exemption in Neogram Studio so messages arrive instantly with zero delay and background deletions are captured reliably.
-          - **Bulletproof Anti-Delete (100% Fixed)** — You can now permanently delete already-deleted (`🗑`) messages yourself; remote deletions by others stay live in open chats and display the `🗑` badge instantaneously across DMs, groups, and channels.
-          - **3-Mode Ghost Mode (MTProto-Enforced)** — Mode 1 *Light* (read on reply/reaction), Mode 2 *Strict* (never mark read even after replying or reacting), Mode 3 *Total Stealth* (100% invisible across all interactions with double-tap offline enforcement).
-          - **Local Telegram Premium & Real Telegram NFT Collectibles** — Equip any real official Telegram NFT (20 curated collections + live `t.me/nft/...` link importer supporting all current and future NFTs!) with authentic animated models, radial profile gradients, and official patterns locally on your profile.
-          - **Zero-Shimmer Liquid Glass** — 4-tap bilinear anti-aliased optical sampling in AGSL shaders + gyro deadband smoothing eliminates slow-scroll flickering and color shift.
-          - **Exo 2 Bold Geometric Ukrainian Font, Pure AMOLED Black Default, Motion Blur & Python `.plugin` SDK**.
+          ### New & Fixed in v8
+          - **Private Forum/Topics Deleted-Messages Vault Group** — Automatically archives intercepted deleted messages (chat name, sender, timestamp, media type, full text) into matching Forum Topics for your real Telegram Folders (`ЛС`, `Особисті`, `Plugins`, etc.) or categories (`Групи`, `Особисті`, `Канали`) inside your private group, with 1-tap folder topic sync and deduplication.
+          - **Fixed 3-Mode Ghost Mode (`ConnectionsManager` Post-Ack Enforcement)** — Mode 3 (*Абсолютний Привид*) now fires `offline=true` right after the Telegram server acknowledges `sendMessage`/`sendMedia`/`sendReaction` (`0ms / 600ms / 1800ms`), eliminating server-side online flashes. Modes 1, 2, and 3 are now clearly distinct.
+          - **Visual Telegram NFT Showcase Grid & Backdrop/Rarity Customizer** — Browse 24 iconic Telegram NFTs in a 3-column Gift-Store showcase grid (or paste any live `t.me/nft/...` link), customize 16 official Telegram NFT Backdrop/Rarity gradients (`0.5% Onyx Black`, `Midnight`, `Sapphire`, `Ruby`, `Solar Gold`, etc.) and custom `#` numbers 100% locally, with clean profile restoration on disable.
+          - **Zero-Shimmer Slow-Scroll Liquid Glass & Crisp Top Buttons** — AGSL refraction is now confined strictly to the outer 2–3px glass bezel (zero UV shift in the flat center) with 4-tap anti-aliased sampling and smoked-obsidian glass buttons for Search and `⋮`.
+          - **2 Clean Profiles (`Легкий` / `Ідеал 120Hz`) + Independent `Енергозбереження`** — Independent Power Saver works inside both profiles (disables animated stickers/emoji, video/GIF autoplay, particles, heavy blur, and unlocks LTPO refresh rate). Ideal 120Hz gets richer 3D depth-zoom, entering glide, spring overshoot animations, and idle-throttled Liquid Cursor for lower battery usage.
+          - **Android-Only Focus** — Removed legacy Desktop/Linux builds to focus 100% on Android speed, polish, and Python `.plugin` SDK support.
 
           ### Installation
           Download **`Neogram-13.2.2-full-arm64.apk`** from **Assets** below (Android 9+, `arm64-v8a`). Installs side-by-side with official Telegram (`com.neogram.messenger`).
