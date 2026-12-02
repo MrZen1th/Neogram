@@ -9,6 +9,7 @@ import org.telegram.messenger.Utilities
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.tl.TL_forum
+import org.telegram.tgnet.tl.TL_update
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -333,9 +334,9 @@ object NeogramVaultGroup {
             if (resp is TLRPC.Updates) {
                 for (u in resp.updates) {
                     when (u) {
-                        is TLRPC.TL_updateMessageID -> createdId = u.id
-                        is TLRPC.TL_updateNewChannelMessage -> if (u.message != null) createdId = u.message.id
-                        is TLRPC.TL_updateNewMessage -> if (u.message != null) createdId = u.message.id
+                        is TL_update.TL_updateMessageID -> createdId = u.id
+                        is TL_update.TL_updateNewChannelMessage -> if (u.message != null) createdId = u.message.id
+                        is TL_update.TL_updateNewMessage -> if (u.message != null) createdId = u.message.id
                     }
                     if (createdId > 0) break
                 }

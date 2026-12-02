@@ -7,6 +7,7 @@ import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC
+import org.telegram.tgnet.Vector
 import org.telegram.tgnet.tl.TL_stars
 
 /**
@@ -296,7 +297,7 @@ object NeogramLocalPremium {
                 id.add(TLRPC.TL_inputUserSelf())
             }
             ConnectionsManager.getInstance(currentAccount).sendRequest(req) { resp, _ ->
-                if (resp is TLRPC.Vector && resp.objects != null && resp.objects.isNotEmpty()) {
+                if (resp is Vector<*> && resp.objects.isNotEmpty()) {
                     val realUser = resp.objects[0] as? TLRPC.User ?: return@sendRequest
                     AndroidUtilities.runOnUIThread {
                         applyToUser(currentAccount, realUser)
