@@ -170,6 +170,7 @@ object NeogramGlassEngine {
                 }
             }
             ApplicationLoader.startPushService()
+            NeogramKeepAliveHelper.startPushServiceSafe(ApplicationLoader.applicationContext)
         } catch (t: Throwable) {
             FileLog.e("NeogramGlassEngine.ensureDirectPushConnection", t)
         }

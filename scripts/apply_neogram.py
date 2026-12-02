@@ -206,7 +206,7 @@ def main():
         "                        try {\n"
         "                            String sql = dialogId != 0\n"
         "                                ? String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE uid IN(%d, %d) AND mid IN(%s)\", dialogId, -dialogId, neoIds)\n"
-        "                                : String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE mid IN(%s)\", neoIds);\n"
+        "                                : String.format(Locale.US, \"SELECT uid, mid, data FROM messages_v2 WHERE uid > 0 AND mid IN(%s)\", neoIds);\n"
         "                            neoCur = database.queryFinalized(sql);\n"
         "                            while (neoCur.next()) {\n"
         "                                long neoDid = neoCur.longValue(0);\n"
@@ -1124,7 +1124,229 @@ def main():
         label="LiteMode independent Neogram Power Saver hook",
     )
 
-    print("=== All Neogram v8 (Zero-Shimmer Glass + Private Topics Vault + Fixed 3-Mode Ghost + Visual NFT Grid + 2 Profiles & Power Saver) patches applied cleanly! ===")
+    # 37. AndroidManifest.xml + NotificationsService.java + ApplicationLoader.java — Zero-Delay Android 14–16 remoteMessaging Foreground Push!
+    patch_once(
+        "TMessagesProj/src/main/AndroidManifest.xml",
+        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />',
+        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />\n'
+        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />',
+        required=False,
+        label="AndroidManifest FOREGROUND_SERVICE_REMOTE_MESSAGING permission",
+    )
+    patch_once(
+        "TMessagesProj/src/main/AndroidManifest.xml",
+        '        <service\n'
+        '            android:name=".NotificationsService"\n'
+        '            android:enabled="true"\n'
+        '            android:exported="true"\n'
+        '            android:foregroundServiceType="dataSync"\n'
+        '        />',
+        '        <service\n'
+        '            android:name=".NotificationsService"\n'
+        '            android:enabled="true"\n'
+        '            android:exported="true"\n'
+        '            android:foregroundServiceType="remoteMessaging|dataSync"\n'
+        '        />',
+        required=True,
+        label="AndroidManifest NotificationsService remoteMessaging|dataSync",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java",
+        "    @Override\n"
+        "    public void onCreate() {\n"
+        "        super.onCreate();\n"
+        "        ApplicationLoader.postInitApplication();\n"
+        "    }\n\n"
+        "    @Override\n"
+        "    public int onStartCommand(Intent intent, int flags, int startId) {\n"
+        "        return START_STICKY;\n"
+        "    }",
+        "    @Override\n"
+        "    public void onCreate() {\n"
+        "        super.onCreate();\n"
+        "        ApplicationLoader.postInitApplication();\n"
+        "        com.neogram.messenger.NeogramKeepAliveHelper.attachForegroundIfNeeded(this);\n"
+        "    }\n\n"
+        "    @Override\n"
+        "    public int onStartCommand(Intent intent, int flags, int startId) {\n"
+        "        com.neogram.messenger.NeogramKeepAliveHelper.attachForegroundIfNeeded(this);\n"
+        "        return START_STICKY;\n"
+        "    }",
+        required=True,
+        label="NotificationsService silent remoteMessaging foreground keep-alive",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java",
+        "                applicationContext.startService(new Intent(applicationContext, NotificationsService.class));",
+        "                com.neogram.messenger.NeogramKeepAliveHelper.startPushServiceSafe(applicationContext);",
+        required=True,
+        label="ApplicationLoader safe foreground startPushService",
+    )
+
+    # 38. DownscaleScrollableNoiseSuppressor.java — TRUE Hardware Fix for Slow-Scroll Liquid Glass Shimmer!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java",
+        "        isLiquidGlassEnabled = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);",
+        "        isLiquidGlassEnabled = (com.neogram.messenger.NeogramConfig.getLiquidGlassEverywhere() && !com.neogram.messenger.NeogramPerformanceEngine.isPowerSaverActive()) || LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);",
+        required=True,
+        label="DownscaleScrollableNoiseSuppressor force k=1 glass mode",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java",
+        "                    renderNodesForGlass.setScale(4, 4);\n"
+        "                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f), RenderNodeEffects.getSaturationX3RenderEffect());",
+        "                    int neoS = com.neogram.messenger.NeogramPerformanceEngine.isEcoActive() ? 4 : 2;\n"
+        "                    renderNodesForGlass.setScale(neoS, neoS);\n"
+        "                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(9.5f), RenderNodeEffects.getSaturationX3RenderEffect());",
+        required=True,
+        label="DownscaleScrollableNoiseSuppressor simple glass 2x2 zero-shimmer",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java",
+        "                    renderNodesForGlass.setScale(4, 4);\n"
+        "                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f));",
+        "                    int neoS = com.neogram.messenger.NeogramPerformanceEngine.isEcoActive() ? 4 : 2;\n"
+        "                    renderNodesForGlass.setScale(neoS, neoS);\n"
+        "                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(9.5f));",
+        required=True,
+        label="DownscaleScrollableNoiseSuppressor full glass 2x2 zero-shimmer",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java",
+        "                renderNodesForBlur = new DownscaledRenderNode(\"blur\", 0);\n"
+        "                renderNodesForBlur.setScale(8, 8);\n"
+        "                renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));",
+        "                renderNodesForBlur = new DownscaledRenderNode(\"blur\", 0);\n"
+        "                int neoBS = com.neogram.messenger.NeogramPerformanceEngine.isEcoActive() ? 8 : 4;\n"
+        "                renderNodesForBlur.setScale(neoBS, neoBS);\n"
+        "                renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));",
+        required=True,
+        label="DownscaleScrollableNoiseSuppressor blur 4x4 anti-shimmer",
+    )
+
+    # 39. ActionBarLayout.java — Wire REAL Flagship 120Hz Spring Physics + 3D Depth-Zoom & GPU Motion Blur into active SPRING transitions!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java",
+        "            springForce.setStiffness(preview ? open ? SPRING_STIFFNESS_PREVIEW : SPRING_STIFFNESS_PREVIEW_OUT : SPRING_STIFFNESS);\n"
+        "            springForce.setDampingRatio(preview ? 0.6f : 1f);",
+        "            springForce.setStiffness(preview ? (open ? SPRING_STIFFNESS_PREVIEW : SPRING_STIFFNESS_PREVIEW_OUT) : com.neogram.messenger.NeogramMotionEngine.getTransitionStiffness());\n"
+        "            springForce.setDampingRatio(preview ? 0.6f : com.neogram.messenger.NeogramMotionEngine.getTransitionDamping());",
+        required=True,
+        label="ActionBarLayout active open/close spring stiffness & damping",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java",
+        "                if (openingAnimation) {\n"
+        "                    containerView.setTranslationX((1.0f - progress) * widthNoPaddings);\n"
+        "                    containerViewBack.setTranslationX(-progress * 0.35f * widthNoPaddings);\n"
+        "                    setInnerTranslationX((1.0f - progress) * widthNoPaddings);\n"
+        "                    float scale = AndroidUtilities.lerp(SPRING_ROUTE_MIN_SCALE, 1f, progress);\n"
+        "                    containerView.setScaleX(scale);\n"
+        "                    containerView.setScaleY(scale);\n"
+        "                } else {\n"
+        "                    containerViewBack.setTranslationX(progress * widthNoPaddings);\n"
+        "                    containerView.setTranslationX(-(1f - progress) * 0.35f * widthNoPaddings);\n"
+        "                    setInnerTranslationX(progress * widthNoPaddings);\n"
+        "                    float scale = AndroidUtilities.lerp(1f, SPRING_ROUTE_MIN_SCALE, progress);\n"
+        "                    containerViewBack.setScaleX(scale);\n"
+        "                    containerViewBack.setScaleY(scale);\n"
+        "                }",
+        "                if (openingAnimation) {\n"
+        "                    containerView.setTranslationX((1.0f - progress) * widthNoPaddings);\n"
+        "                    containerViewBack.setTranslationX(-progress * 0.35f * widthNoPaddings);\n"
+        "                    setInnerTranslationX((1.0f - progress) * widthNoPaddings);\n"
+        "                    float scale = AndroidUtilities.lerp(SPRING_ROUTE_MIN_SCALE, 1f, progress);\n"
+        "                    containerView.setScaleX(scale);\n"
+        "                    containerView.setScaleY(scale);\n"
+        "                    com.neogram.messenger.NeogramMotionEngine.applyDepthScale(containerViewBack, 1f - progress);\n"
+        "                } else {\n"
+        "                    containerViewBack.setTranslationX(progress * widthNoPaddings);\n"
+        "                    containerView.setTranslationX(-(1f - progress) * 0.35f * widthNoPaddings);\n"
+        "                    setInnerTranslationX(progress * widthNoPaddings);\n"
+        "                    float scale = AndroidUtilities.lerp(1f, SPRING_ROUTE_MIN_SCALE, progress);\n"
+        "                    containerViewBack.setScaleX(scale);\n"
+        "                    containerViewBack.setScaleY(scale);\n"
+        "                    com.neogram.messenger.NeogramMotionEngine.applyDepthScale(containerView, progress);\n"
+        "                }",
+        required=True,
+        label="ActionBarLayout 3D Depth-Zoom & GPU Motion Blur on active spring transitions",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java",
+        "        setAlpha(1.0f);\n"
+        "        resetViewProperties(containerView);",
+        "        setAlpha(1.0f);\n"
+        "        com.neogram.messenger.NeogramMotionEngine.resetDepthScale(containerView);\n"
+        "        com.neogram.messenger.NeogramMotionEngine.resetDepthScale(containerViewBack);\n"
+        "        resetViewProperties(containerView);",
+        required=True,
+        label="ActionBarLayout resetDepthScale on animation end",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBarLayout.java",
+        "        containerViewBack.setScaleX(1f);\n"
+        "        containerViewBack.setScaleY(1f);\n"
+        "        containerViewBack.setTranslationY(0f);",
+        "        com.neogram.messenger.NeogramMotionEngine.resetDepthScale(containerView);\n"
+        "        com.neogram.messenger.NeogramMotionEngine.resetDepthScale(containerViewBack);\n"
+        "        containerViewBack.setScaleX(1f);\n"
+        "        containerViewBack.setScaleY(1f);\n"
+        "        containerViewBack.setTranslationY(0f);",
+        required=True,
+        label="ActionBarLayout resetDepthScale on slide end",
+    )
+
+    # 40. StarGiftPreviewSheet.java & StarGiftSheet.java — Official Telegram NFT Marketplace 1-Tap Local Equip & Model/Backdrop/Pattern Customizer!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftPreviewSheet.java",
+        "        ScaleStateListAnimator.apply(headerPlay);\n"
+        "        headerView.addView(headerPlay, LayoutHelper.createFrame(32, 32, Gravity.TOP | Gravity.RIGHT, 0, 14, 12, 0));",
+        "        ScaleStateListAnimator.apply(headerPlay);\n"
+        "        headerView.addView(headerPlay, LayoutHelper.createFrame(32, 32, Gravity.TOP | Gravity.RIGHT, 0, 14, 12, 0));\n"
+        "        TextView neoEquipBtn = new TextView(context);\n"
+        "        neoEquipBtn.setText(\"✦ На профіль\");\n"
+        "        neoEquipBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);\n"
+        "        neoEquipBtn.setTypeface(AndroidUtilities.bold());\n"
+        "        neoEquipBtn.setTextColor(Color.WHITE);\n"
+        "        neoEquipBtn.setGravity(Gravity.CENTER);\n"
+        "        neoEquipBtn.setPadding(dp(12), 0, dp(12), 0);\n"
+        "        neoEquipBtn.setBackground(Theme.createRoundRectDrawable(dp(16), 0x52000000));\n"
+        "        neoEquipBtn.setOnClickListener(v -> {\n"
+        "            TL_stars.starGiftAttributeModel neoM = selectedAttributes != null ? selectedAttributes.model : topView.getUpgradeImageViewAttribute();\n"
+        "            TL_stars.starGiftAttributeBackdrop neoB = selectedAttributes != null ? selectedAttributes.backdrop : topView.getUpgradeBackdropAttribute();\n"
+        "            TL_stars.starGiftAttributePattern neoP = selectedAttributes != null ? selectedAttributes.pattern : topView.getUpgradePatternAttribute();\n"
+        "            String neoRes = com.neogram.messenger.NeogramLocalPremium.equipFromPreviewAttributes(currentAccount, collectionTitle, neoM, neoB, neoP);\n"
+        "            org.telegram.ui.Components.BulletinFactory.of(container, resourcesProvider).createSimpleBulletin(R.raw.done, \"Встановлено локально: \" + neoRes).show();\n"
+        "        });\n"
+        "        ScaleStateListAnimator.apply(neoEquipBtn);\n"
+        "        headerView.addView(neoEquipBtn, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, Gravity.TOP | Gravity.RIGHT, 0, 14, 52, 0));",
+        required=True,
+        label="StarGiftPreviewSheet ✦ На профіль (Local Model/Backdrop/Pattern equip button)",
+    )
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/ui/Stars/StarGiftSheet.java",
+        "            .setDrawScrim(false)\n"
+        "            .setOnTopOfScrim()\n"
+        "            .setDimAlpha(0)\n"
+        "            .translate(containerLocation[0] + backgroundPaddingLeft, -dp(2));\n"
+        "        showSimpleMenu(btn, options);",
+        "            .addIf(giftUnique != null, R.drawable.msg_gift_premium, \"✦ Поставити на профіль (Локально)\", () -> {\n"
+        "                String neoTitle = com.neogram.messenger.NeogramLocalPremium.equipFromUniqueGift(currentAccount, giftUnique);\n"
+        "                getBulletinFactory().createSimpleBulletin(R.raw.done, \"Встановлено локально: \" + neoTitle).show();\n"
+        "            })\n"
+        "            .addIf(giftUnique != null && giftUnique.gift_id != 0, R.drawable.msg_palette, \"✦ Змінити Модель / Фон / Візерунок\", () -> {\n"
+        "                com.neogram.messenger.NeogramLocalPremium.openOfficialPreviewEditor(getContext(), resourcesProvider, currentAccount, giftUnique.gift_id, giftUnique.title != null ? giftUnique.title : \"Telegram NFT\", null);\n"
+        "            })\n"
+        "            .setDrawScrim(false)\n"
+        "            .setOnTopOfScrim()\n"
+        "            .setDimAlpha(0)\n"
+        "            .translate(containerLocation[0] + backgroundPaddingLeft, -dp(2));\n"
+        "        showSimpleMenu(btn, options);",
+        required=True,
+        label="StarGiftSheet ⋮ menu local equip & Model/Backdrop/Pattern editor",
+    )
+
+    print("=== All Neogram v9 (Instant RemoteMessaging Push + Photo/Video Vault + Clickable Links + Official Telegram NFT Market & 3D Editor + Zero-Shimmer Blur3 + Real Spring 120Hz) patches applied cleanly! ===")
 
 
 if __name__ == "__main__":

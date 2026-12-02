@@ -27,13 +27,13 @@ object NeogramMotionEngine {
 
     @JvmStatic
     fun getTransitionStiffness(): Float {
-        if (NeogramPerformanceEngine.isEcoActive()) return 540f
+        if (NeogramPerformanceEngine.isEcoActive()) return 560f
         return when (NeogramConfig.animPreset) {
-            0 -> 305f // Ultra Fluid 120Hz (silky flagship spring)
-            1 -> 245f // iOS Velvet Spring
-            2 -> 480f // Hyper Snappy
-            3 -> 195f // Velvet Cinema
-            else -> 305f
+            0 -> 285f // Ultra Fluid 120Hz (unmistakably silky flagship spring)
+            1 -> 235f // iOS Velvet Spring
+            2 -> 460f // Hyper Snappy
+            3 -> 185f // Velvet Cinema
+            else -> 285f
         }
     }
 
@@ -41,11 +41,11 @@ object NeogramMotionEngine {
     fun getTransitionDamping(): Float {
         if (NeogramPerformanceEngine.isEcoActive()) return 0.96f
         return when (NeogramConfig.animPreset) {
-            0 -> 0.84f
-            1 -> 0.78f
-            2 -> 0.92f
-            3 -> 0.76f
-            else -> 0.84f
+            0 -> 0.82f
+            1 -> 0.76f
+            2 -> 0.90f
+            3 -> 0.74f
+            else -> 0.82f
         }
     }
 
@@ -68,15 +68,15 @@ object NeogramMotionEngine {
         }
         val p = progress.coerceIn(0f, 1f)
         if (NeogramConfig.depthParallaxAnim) {
-            // Noticeable, super-fluid iOS/HyperOS 3D depth zoom (0.935 -> 1.0)
-            val scale = 0.935f + 0.065f * p
+            // Noticeable, super-fluid flagship 3D depth zoom (0.925 -> 1.0)
+            val scale = 0.925f + 0.075f * p
             backView.scaleX = scale
             backView.scaleY = scale
-            backView.alpha = 0.78f + 0.22f * p
+            backView.alpha = 0.76f + 0.24f * p
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && NeogramPerformanceEngine.shouldUseTransitionBlur()) {
             try {
-                val blurDp = (1f - p) * 8.5f
+                val blurDp = (1f - p) * 10.0f
                 if (blurDp > 0.35f) {
                     val px = dpf2(blurDp)
                     backView.setRenderEffect(RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP))

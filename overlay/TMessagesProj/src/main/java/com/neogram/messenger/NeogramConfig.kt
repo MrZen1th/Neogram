@@ -80,11 +80,17 @@ object NeogramConfig {
         "Власний текст"
     )
 
-    // --- First boot defaults (v8 = Zero-Shimmer Glass + Private Topics Vault 5874981276 + 3-Mode Ghost + Visual NFT Grid + 2 Profiles + Power Saver) ---
+    // --- First boot defaults (v9 = Instant RemoteMessaging Push + Photo/Video Vault + Official Telegram NFT Market & Preview Customizer + Zero-Shimmer Blur3 + Real Spring Animations) ---
     @JvmStatic
     var initializedDefaults: Boolean
-        get() = getPrefs().getBoolean("initialized_defaults_v8", false)
-        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v8", v).apply()
+        get() = getPrefs().getBoolean("initialized_defaults_v9", false)
+        set(v) = getPrefs().edit().putBoolean("initialized_defaults_v9", v).apply()
+
+    /** Keep silent Android 14–16 remoteMessaging foreground service active for 0ms instant notifications & background Anti-Delete */
+    @JvmStatic
+    var instantForegroundPush: Boolean
+        get() = getPrefs().getBoolean("instant_foreground_push", true)
+        set(v) = getPrefs().edit().putBoolean("instant_foreground_push", v).apply()
 
     /** Global Neogram geometric bold Ukrainian font (Exo 2 SemiBold / Bold) across entire app */
     @JvmStatic
@@ -492,6 +498,11 @@ object NeogramConfig {
     var localNftCollectibleId: Long
         get() = getPrefs().getLong("local_nft_collectible_id", 0L)
         set(v) = getPrefs().edit().putLong("local_nft_collectible_id", v).apply()
+
+    @JvmStatic
+    var localNftGiftId: Long
+        get() = getPrefs().getLong("local_nft_gift_id", 0L)
+        set(v) = getPrefs().edit().putLong("local_nft_gift_id", v).apply()
 
     @JvmStatic
     var localNftDocId: Long

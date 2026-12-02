@@ -1,5 +1,6 @@
 package com.neogram.messenger
 
+import android.content.Context
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.FileLog
 import org.telegram.messenger.MessagesController
@@ -9,25 +10,27 @@ import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.Vector
 import org.telegram.tgnet.tl.TL_stars
+import org.telegram.ui.ActionBar.Theme
+import org.telegram.ui.Gifts.GiftSheet
+import org.telegram.ui.Stars.StarGiftPreviewSheet
 
 /**
- * Neogram v8 Local Telegram Premium & Real Telegram NFT Collectible Studio.
+ * Neogram v9 Local Telegram Premium & Official Telegram NFT Marketplace / Customizer Engine!
  *
  * 100% LOCAL & VISUAL ONLY (visible strictly on your own device — never modifies server state!):
- *  - Visual Gift-Store catalog of 24 iconic Telegram NFTs + ANY live `t.me/nft/<Slug>-<Num>` URL
- *  - 16 Official Telegram NFT Backdrop / Rarity presets (Onyx Black 0.5%, Midnight Blue 1.0%, Sapphire, Ruby, etc.)
- *    so you can freely mix ANY NFT model with ANY Backdrop / Rarity & custom `#` number!
+ *  - Opens Telegram's REAL official `GiftSheet` Marketplace (ALL official Telegram NFTs & Resale Market!)
+ *  - Hooks Telegram's REAL official `StarGiftSheet` (`⋮` menu) AND `StarGiftPreviewSheet` ("✦ На профіль" button)
+ *    so you can pick ANY official 3D Model + ANY official Backdrop/Rarity + ANY official Pattern (Візерунок/Графіті)
+ *    with Telegram's genuine animated 3D preview and equip it locally in 1 tap!
+ *  - Live-fetches ALL official upgradeable collections directly from Telegram's `payments.getStarGifts` RPC!
  *  - Cleanly restores your real server profile when Local Premium or Local NFT is turned off!
  */
 object NeogramLocalPremium {
 
-    data class NftPreset(
-        val label: String,
-        val slug: String,
-        val emoji: String,
-        val rarityLabel: String,
-        val previewCenter: Int,
-        val previewEdge: Int
+    data class OfficialCollection(
+        val giftId: Long,
+        val title: String,
+        val resaleCount: Long
     )
 
     data class BackdropPreset(
@@ -37,34 +40,6 @@ object NeogramLocalPremium {
         val edgeColor: Int,
         val patternColor: Int,
         val textColor: Int
-    )
-
-    @JvmField
-    val CURATED_NFTS = arrayOf(
-        NftPreset("Plush Pepe", "PlushPepe-1", "🐸", "0.5%", 0xFF1F7A52.toInt(), 0xFF0A2E1F.toInt()),
-        NftPreset("Durov's Cap", "DurovsCap-1", "🧢", "0.5%", 0xFF283548.toInt(), 0xFF0D131D.toInt()),
-        NftPreset("Astral Shard", "AstralShard-1", "💎", "0.8%", 0xFF4F46E5.toInt(), 0xFF1E1B4B.toInt()),
-        NftPreset("Precious Peach", "PreciousPeach-1", "🍑", "1.0%", 0xFFE86A42.toInt(), 0xFF5C1D12.toInt()),
-        NftPreset("Eternal Rose", "EternalRose-1", "🌹", "1.0%", 0xFFBE123C.toInt(), 0xFF4C0519.toInt()),
-        NftPreset("Swiss Watch", "SwissWatch-1", "⌚", "0.8%", 0xFF85622C.toInt(), 0xFF291D0B.toInt()),
-        NftPreset("Loot Bag", "LootBag-1", "💰", "1.2%", 0xFF15803D.toInt(), 0xFF052E16.toInt()),
-        NftPreset("Ion Gem", "IonGem-1", "💠", "0.7%", 0xFF0284C7.toInt(), 0xFF082F49.toInt()),
-        NftPreset("Crystal Ball", "CrystalBall-1", "🔮", "1.2%", 0xFF7E22CE.toInt(), 0xFF2E1065.toInt()),
-        NftPreset("Scared Cat", "ScaredCat-1", "🐱", "1.5%", 0xFFD97706.toInt(), 0xFF451A03.toInt()),
-        NftPreset("Signet Ring", "SignetRing-1", "💍", "1.0%", 0xFFB45309.toInt(), 0xFF3B1A06.toInt()),
-        NftPreset("Mini Oscar", "MiniOscar-1", "🏆", "0.9%", 0xFFCA8A04.toInt(), 0xFF422006.toInt()),
-        NftPreset("Electric Skull", "ElectricSkull-1", "💀", "0.6%", 0xFF0EA5E9.toInt(), 0xFF0F172A.toInt()),
-        NftPreset("Kissed Frog", "KissedFrog-1", "👑", "1.1%", 0xFF10B981.toInt(), 0xFF064E3B.toInt()),
-        NftPreset("Evil Eye", "EvilEye-1", "🧿", "1.4%", 0xFF1D4ED8.toInt(), 0xFF172554.toInt()),
-        NftPreset("Vintage Cigar", "VintageCigar-1", "🚬", "1.2%", 0xFF78350F.toInt(), 0xFF271308.toInt()),
-        NftPreset("Perfume Bottle", "PerfumeBottle-1", "🧴", "1.3%", 0xFFDB2777.toInt(), 0xFF500724.toInt()),
-        NftPreset("Diamond Ring", "DiamondRing-1", "💎", "0.7%", 0xFF38BDF8.toInt(), 0xFF0C4A6E.toInt()),
-        NftPreset("Genie Lamp", "GenieLamp-1", "🪔", "1.0%", 0xFF9333EA.toInt(), 0xFF3B0764.toInt()),
-        NftPreset("Toy Bear", "ToyBear-1", "🧸", "1.5%", 0xFF9A3412.toInt(), 0xFF431407.toInt()),
-        NftPreset("Magic Potion", "MagicPotion-1", "🧪", "0.9%", 0xFF059669.toInt(), 0xFF022C22.toInt()),
-        NftPreset("Perfume", "LovePotion-1", "❤️‍🔥", "1.2%", 0xFFE11D48.toInt(), 0xFF4C0519.toInt()),
-        NftPreset("Hex Pot", "HexPot-1", "⚗️", "1.1%", 0xFF6D28D9.toInt(), 0xFF1E1038.toInt()),
-        NftPreset("Heart Locket", "HeartLocket-1", "💖", "0.8%", 0xFFEC4899.toInt(), 0xFF4A0E2E.toInt())
     )
 
     @JvmField
@@ -100,9 +75,200 @@ object NeogramLocalPremium {
     }
 
     /**
-     * Fetches ANY real Telegram NFT Collectible directly from Telegram's public `getUniqueStarGift`
-     * RPC and equips it 100% locally on your profile!
+     * Opens Telegram's REAL official Gift / NFT Marketplace (`GiftSheet`) for the user's own account!
+     * Shows ALL official Telegram gifts, collectibles, and the full Resale Marketplace.
      */
+    @JvmStatic
+    fun openOfficialTelegramGiftMarket(context: Context?, currentAccount: Int): Boolean {
+        if (context == null) return false
+        return try {
+            val selfId = UserConfig.getInstance(currentAccount).clientUserId
+            if (selfId == 0L) return false
+            val sheet = GiftSheet(context, currentAccount, selfId, null)
+            sheet.show()
+            true
+        } catch (t: Throwable) {
+            FileLog.e("NeogramLocalPremium.openOfficialTelegramGiftMarket", t)
+            false
+        }
+    }
+
+    /**
+     * Opens Telegram's REAL official `StarGiftPreviewSheet` (Model + Backdrop + Pattern/Візерунок customizer)
+     * for any Telegram NFT collection `giftId`! Inside the sheet, tap "✦ На профіль" to equip your exact combo!
+     */
+    @JvmStatic
+    fun openOfficialPreviewEditor(
+        context: Context?,
+        resourcesProvider: Theme.ResourcesProvider?,
+        currentAccount: Int,
+        giftId: Long,
+        collectionTitle: String,
+        onError: ((String) -> Unit)? = null
+    ) {
+        if (context == null || giftId == 0L) {
+            onError?.invoke("Спочатку обери будь-яку NFT з маркету Telegram")
+            return
+        }
+        try {
+            val req = TL_stars.getStarGiftUpgradePreview().apply {
+                this.gift_id = giftId
+            }
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req) { resp, err ->
+                AndroidUtilities.runOnUIThread {
+                    if (resp is TL_stars.starGiftUpgradePreview && resp.sample_attributes.isNotEmpty()) {
+                        try {
+                            NeogramConfig.localNftGiftId = giftId
+                            val sheet = StarGiftPreviewSheet(
+                                context,
+                                resourcesProvider,
+                                currentAccount,
+                                collectionTitle.ifEmpty { "Telegram NFT" },
+                                resp.sample_attributes,
+                                false
+                            )
+                            sheet.show()
+                        } catch (t: Throwable) {
+                            FileLog.e("NeogramLocalPremium.openOfficialPreviewEditor.show", t)
+                            onError?.invoke("Помилка відкриття редактора: ${t.message}")
+                        }
+                    } else {
+                        onError?.invoke("Не вдалося завантажити варіації NFT (${err?.text ?: "порожньо"})")
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            FileLog.e("NeogramLocalPremium.openOfficialPreviewEditor", t)
+            AndroidUtilities.runOnUIThread { onError?.invoke("Помилка: ${t.message}") }
+        }
+    }
+
+    /**
+     * Live-fetches ALL official upgradeable Telegram NFT collections directly from Telegram's server!
+     */
+    @JvmStatic
+    fun fetchAllOfficialNftCollections(
+        currentAccount: Int,
+        onResult: (List<OfficialCollection>) -> Unit
+    ) {
+        try {
+            val req = TL_stars.getStarGifts().apply { hash = 0 }
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req) { resp, _ ->
+                val list = ArrayList<OfficialCollection>()
+                if (resp is TL_stars.TL_starGifts && resp.gifts != null) {
+                    for (g in resp.gifts) {
+                        if (g != null && (g.can_upgrade || g.availability_resale > 0 || g.limited)) {
+                            val t = g.title?.takeIf { it.isNotEmpty() } ?: "Collectible #${g.id}"
+                            list.add(OfficialCollection(g.id, t, g.availability_resale))
+                        }
+                    }
+                }
+                list.sortByDescending { it.resaleCount }
+                AndroidUtilities.runOnUIThread { onResult(list) }
+            }
+        } catch (t: Throwable) {
+            FileLog.e("NeogramLocalPremium.fetchAllOfficialNftCollections", t)
+            AndroidUtilities.runOnUIThread { onResult(emptyList()) }
+        }
+    }
+
+    /**
+     * Equips ANY real `TL_stars.TL_starGiftUnique` directly (used from `StarGiftSheet` ⋮ menu & `fetchAndEquipNft`).
+     */
+    @JvmStatic
+    fun equipFromUniqueGift(currentAccount: Int, gift: TL_stars.TL_starGiftUnique?): String {
+        if (gift == null) return "NFT не знайдено"
+        var modelDocId = 0L
+        var patternDocId = 0L
+        var centerCol = 0x1E3A5F
+        var edgeCol = 0x0A1628
+        var patternCol = 0x60A5FA
+        var textCol = 0xFFFFFF
+
+        val attrs = gift.attributes
+        if (attrs != null) {
+            for (attr in attrs) {
+                when (attr) {
+                    is TL_stars.starGiftAttributeModel -> if (attr.document != null) modelDocId = attr.document.id
+                    is TL_stars.starGiftAttributePattern -> if (attr.document != null) patternDocId = attr.document.id
+                    is TL_stars.starGiftAttributeBackdrop -> {
+                        centerCol = attr.center_color
+                        edgeCol = attr.edge_color
+                        patternCol = attr.pattern_color
+                        textCol = attr.text_color
+                    }
+                }
+            }
+        }
+
+        val slug = gift.slug ?: "Collectible-${gift.num}"
+        val title = if (!gift.title.isNullOrEmpty()) "${gift.title} #${gift.num}" else slug
+        NeogramConfig.localNftSlug = slug
+        NeogramConfig.localNftTitle = title
+        NeogramConfig.localNftCollectibleId = if (gift.id != 0L) gift.id else slug.hashCode().toLong()
+        if (gift.gift_id != 0L) {
+            NeogramConfig.localNftGiftId = gift.gift_id
+        }
+        NeogramConfig.localNftDocId = modelDocId
+        NeogramConfig.localNftPatternId = patternDocId
+        NeogramConfig.localNftCenterColor = centerCol
+        NeogramConfig.localNftEdgeColor = edgeCol
+        NeogramConfig.localNftPatternColor = patternCol
+        NeogramConfig.localNftTextColor = textCol
+        NeogramConfig.localPremiumEnabled = true
+
+        AndroidUtilities.runOnUIThread {
+            refreshSelfProfile(currentAccount)
+        }
+        return title
+    }
+
+    /**
+     * Equips an EXACT custom combination of official 3D Model + official Backdrop/Rarity + official Pattern (Візерунок/Графіті)
+     * directly from Telegram's real `StarGiftPreviewSheet`!
+     */
+    @JvmStatic
+    fun equipFromPreviewAttributes(
+        currentAccount: Int,
+        collectionTitle: String?,
+        model: TL_stars.starGiftAttributeModel?,
+        backdrop: TL_stars.starGiftAttributeBackdrop?,
+        pattern: TL_stars.starGiftAttributePattern?
+    ): String {
+        val baseTitle = collectionTitle?.takeIf { it.isNotEmpty() } ?: "Telegram NFT"
+        val cleanSlugBase = baseTitle.replace(Regex("[^A-Za-z0-9]"), "").ifEmpty { "Collectible" }
+        val num = NeogramConfig.localNftTitle.substringAfter("#", "").toIntOrNull()?.takeIf { it > 0 } ?: 1
+        val title = "$baseTitle #$num"
+
+        NeogramConfig.localNftSlug = "$cleanSlugBase-$num"
+        NeogramConfig.localNftTitle = title
+        NeogramConfig.localNftCollectibleId = (baseTitle + (model?.name ?: "") + (backdrop?.name ?: "")).hashCode().toLong()
+        if (model?.document != null) {
+            NeogramConfig.localNftDocId = model.document.id
+        }
+        if (pattern?.document != null) {
+            NeogramConfig.localNftPatternId = pattern.document.id
+        }
+        if (backdrop != null) {
+            NeogramConfig.localNftCenterColor = backdrop.center_color
+            NeogramConfig.localNftEdgeColor = backdrop.edge_color
+            NeogramConfig.localNftPatternColor = backdrop.pattern_color
+            NeogramConfig.localNftTextColor = backdrop.text_color
+        }
+        NeogramConfig.localPremiumEnabled = true
+
+        AndroidUtilities.runOnUIThread {
+            refreshSelfProfile(currentAccount)
+        }
+
+        val details = listOfNotNull(
+            model?.name?.takeIf { it.isNotEmpty() },
+            backdrop?.name?.takeIf { it.isNotEmpty() },
+            pattern?.name?.takeIf { it.isNotEmpty() }
+        ).joinToString(" · ")
+        return if (details.isNotEmpty()) "$title ($details)" else title
+    }
+
     @JvmStatic
     fun fetchAndEquipNft(
         currentAccount: Int,
@@ -122,48 +288,8 @@ object NeogramLocalPremium {
             req.slug = slug
             ConnectionsManager.getInstance(currentAccount).sendRequest(req) { response, error ->
                 if (response is TL_stars.TL_payments_uniqueStarGift && response.gift is TL_stars.TL_starGiftUnique) {
-                    val gift = response.gift as TL_stars.TL_starGiftUnique
-                    var modelDocId = 0L
-                    var patternDocId = 0L
-                    var centerCol = 0x1E3A5F
-                    var edgeCol = 0x0A1628
-                    var patternCol = 0x60A5FA
-                    var textCol = 0xFFFFFF
-
-                    val attrs = gift.attributes
-                    if (attrs != null) {
-                        for (attr in attrs) {
-                            when (attr) {
-                                is TL_stars.starGiftAttributeModel -> {
-                                    if (attr.document != null) modelDocId = attr.document.id
-                                }
-                                is TL_stars.starGiftAttributePattern -> {
-                                    if (attr.document != null) patternDocId = attr.document.id
-                                }
-                                is TL_stars.starGiftAttributeBackdrop -> {
-                                    centerCol = attr.center_color
-                                    edgeCol = attr.edge_color
-                                    patternCol = attr.pattern_color
-                                    textCol = attr.text_color
-                                }
-                            }
-                        }
-                    }
-
-                    val title = if (!gift.title.isNullOrEmpty()) "${gift.title} #${gift.num}" else slug
-                    NeogramConfig.localNftSlug = gift.slug ?: slug
-                    NeogramConfig.localNftTitle = title
-                    NeogramConfig.localNftCollectibleId = if (gift.id != 0L) gift.id else slug.hashCode().toLong()
-                    NeogramConfig.localNftDocId = modelDocId
-                    NeogramConfig.localNftPatternId = patternDocId
-                    NeogramConfig.localNftCenterColor = centerCol
-                    NeogramConfig.localNftEdgeColor = edgeCol
-                    NeogramConfig.localNftPatternColor = patternCol
-                    NeogramConfig.localNftTextColor = textCol
-                    NeogramConfig.localPremiumEnabled = true
-
+                    val title = equipFromUniqueGift(currentAccount, response.gift as TL_stars.TL_starGiftUnique)
                     AndroidUtilities.runOnUIThread {
-                        refreshSelfProfile(currentAccount)
                         onResult(true, "Встановлено локально: $title")
                     }
                 } else {
@@ -181,9 +307,6 @@ object NeogramLocalPremium {
         }
     }
 
-    /**
-     * Customize the Backdrop / Rarity colors on ANY equipped local NFT!
-     */
     @JvmStatic
     fun applyCustomBackdrop(currentAccount: Int, preset: BackdropPreset) {
         NeogramConfig.localNftCenterColor = preset.centerColor
@@ -193,9 +316,6 @@ object NeogramLocalPremium {
         refreshSelfProfile(currentAccount)
     }
 
-    /**
-     * Customize the collectible number (#1, #7, #777, etc.) on the currently equipped local NFT!
-     */
     @JvmStatic
     fun applyCustomNumber(currentAccount: Int, num: Int) {
         if (!hasLocalNft() || num <= 0) return
@@ -211,6 +331,7 @@ object NeogramLocalPremium {
         NeogramConfig.localNftSlug = ""
         NeogramConfig.localNftTitle = ""
         NeogramConfig.localNftCollectibleId = 0L
+        NeogramConfig.localNftGiftId = 0L
         NeogramConfig.localNftDocId = 0L
         NeogramConfig.localNftPatternId = 0L
         resetAndReloadRealSelf(currentAccount)
@@ -229,9 +350,6 @@ object NeogramLocalPremium {
     @JvmStatic
     fun hasLocalNft(): Boolean = NeogramConfig.localNftSlug.isNotEmpty() && NeogramConfig.localNftDocId != 0L
 
-    /**
-     * Strictly LOCAL visual overlay applied ONLY to the currently logged-in user's own TLRPC.User.
-     */
     @JvmStatic
     fun applyToUser(currentAccount: Int, user: TLRPC.User?) {
         if (user == null) return
@@ -292,7 +410,6 @@ object NeogramLocalPremium {
             NotificationCenter.getInstance(currentAccount)
                 .postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL)
 
-            // Refresh real user profile from Telegram server so any real Premium/status returns cleanly
             val req = TLRPC.TL_users_getUsers().apply {
                 id.add(TLRPC.TL_inputUserSelf())
             }
