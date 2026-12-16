@@ -36,6 +36,7 @@ import org.telegram.messenger.AndroidUtilities.dp
 import org.telegram.messenger.BuildVars
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.AlertDialog
+import org.telegram.ui.Cells.CheckBoxCell
 import org.telegram.ui.Components.BulletinFactory
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.UItem
@@ -484,7 +485,7 @@ class NeogramStudioActivity : BasePreferencesActivity() {
 
     private fun showNotifySourcesDialog() {
         val ctx = context ?: return
-        val labels = arrayOf<CharSequence>(
+        val labels = arrayOf(
             "Особисті чати (ЛС)",
             "Групи",
             "Канали",
@@ -496,11 +497,23 @@ class NeogramStudioActivity : BasePreferencesActivity() {
             NeogramConfig.notifyChannels,
             NeogramConfig.notifyBots
         )
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4f), 0, dp(4f))
+        }
+        labels.forEachIndexed { idx, title ->
+            val cell = CheckBoxCell(ctx, 1, resourceProvider).apply {
+                setText(title, "", checked[idx], idx < labels.lastIndex)
+                setOnClickListener {
+                    checked[idx] = !checked[idx]
+                    setChecked(checked[idx], true)
+                }
+            }
+            box.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48))
+        }
         AlertDialog.Builder(ctx, resourceProvider)
             .setTitle("Звідки приходять сповіщення")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
+            .setView(box)
             .setPositiveButton("Зберегти") { _, _ ->
                 NeogramConfig.notifyDMs = checked[0]
                 NeogramConfig.notifyGroups = checked[1]
