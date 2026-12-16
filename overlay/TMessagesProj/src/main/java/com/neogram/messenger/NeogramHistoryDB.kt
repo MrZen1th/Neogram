@@ -70,6 +70,7 @@ object NeogramHistoryDB {
     private var helper: DbHelper? = null
 
     private val deletedKeys = ConcurrentHashMap<String, Boolean>()
+    private val viewOnceOpenedKeys = ConcurrentHashMap<String, Boolean>()
     private val editCountCache = ConcurrentHashMap<String, Int>()
     // Short-lived allowlist for YOUR manual Delete clicks (so you can ALWAYS delete any message, including 🗑 ones!)
     private val userAllowedDeletes = ConcurrentHashMap<String, Long>()
@@ -263,6 +264,18 @@ object NeogramHistoryDB {
         return deletedKeys.containsKey(key(account, dialogId, msgId)) ||
             (dialogId != 0L && deletedKeys.containsKey(key(account, -dialogId, msgId))) ||
             deletedKeys.containsKey(msgOnlyKey(account, msgId))
+    }
+
+    @JvmStatic
+    fun markViewOnceOpened(account: Int, dialogId: Long, msgId: Int) {
+        if (msgId <= 0) return
+        viewOnceOpenedKeys[key(account, dialogId, msgId)] = true
+        notifyDeletedUiRefresh(account)
+    }
+
+    @JvmStatic
+    fun isViewOnceOpened(account: Int, dialogId: Long, msgId: Int): Boolean {
+        return viewOnceOpenedKeys.containsKey(key(account, dialogId, msgId))
     }
 
     @JvmStatic

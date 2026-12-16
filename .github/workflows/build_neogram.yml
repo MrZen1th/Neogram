@@ -139,18 +139,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v13.2.2-v9-b${{ github.run_number }}"
-          TITLE="Neogram v9 — Android Flagship Edition (Core 13.2.2)"
+          TAG="v13.2.2-v10-b${{ github.run_number }}"
+          TITLE="Neogram v10 — Android Flagship Edition (Core 13.2.2)"
           cat << 'EOF' > release_notes.md
-          ## Neogram v9 — Core 13.2.2 (Android ARM64)
+          ## Neogram v10 — Core 13.2.2 (Android ARM64)
 
-          ### New & Fixed in v9
-          - **Instant Zero-Delay Background Messages (`remoteMessaging` Foreground Push)** — Upgraded `NotificationsService` into a silent Android 14–16 `remoteMessaging` foreground keep-alive service (`IMPORTANCE_MIN`, no sound/badge) so Telegram's direct MTProto TCP socket never gets frozen by OxygenOS/Doze — fixing delayed/missed messages and background group Anti-Delete capture.
-          - **Real Playable Photos & Videos + Clickable Jump Links in Vault Group (`5874981276`)** — Deleted photos, videos, voice messages, round video notes, and files are now re-sent as **real full-quality media** via `TL_messages_sendMedia` (`TL_inputMediaPhoto` / `TL_inputMediaDocument`), opening natively and saving straight to Gallery! Every archived message now includes clickable sender mentions (even without `@username`) and direct links (`https://t.me/c/...` / `tg://openmessage?...`) to jump straight to the person or the exact deleted message.
-          - **Official Telegram NFT Marketplace & 3D Model / Backdrop / Pattern Customizer** — Directly opens Telegram's real `GiftSheet` Marketplace (ALL official Telegram NFTs & Resale Market) and live-fetches ALL official collections from Telegram's servers. Hooks Telegram's real `StarGiftPreviewSheet` (**«✦ На профіль»** button) and `StarGiftSheet` (`⋮` menu) so you can customize any official **3D Model + Backdrop/Rarity + Pattern (Візерунок/Графіті)** and equip it locally in 1 tap.
-          - **Hardware Zero-Shimmer Liquid Glass (`DownscaleScrollableNoiseSuppressor`)** — Upgraded optical glass downscale from `4×4` (`6dp` blur) to **`2×2` (`9.5dp` blur)** and blur buffer from `8×8` to `4×4` in Ideal 120Hz mode, eliminating slow-scroll temporal shimmering at the render pipeline level.
-          - **Real Active 120Hz Spring Animations (`ActionBarLayout`)** — Wired custom spring stiffness/damping, 3D Depth-Zoom (`0.925 -> 1.0`), and GPU Motion Blur (`10dp`) directly into Telegram's active `applySpringProgress` path so every chat open, close, and swipe-back feels genuinely flagship-smooth.
-          - **All Past Releases Preserved** — Previous Android releases remain available in GitHub Releases.
+          ### New & Fixed in v10
+          - **Fixed 4-State Ghost Mode (`0. Вимкнено`, `1. Читання`, `2. Читання + Реакції`, `3. Абсолютний Привид`)** — Mode 0 now resets all persistent overrides and immediately sends `online=true` so stock Telegram status/read/reactions appear in 0ms. Mode 1 hides reads/typing until you react or reply. Mode 2 hides reads & online even when reacting. Mode 3 blocks reads, typing, stories, and online even when sending messages (`TL_account.updateStatus(offline=true)` post-ack).
+          - **3-Mode View-Once Media (`Не зберігати`, `Фантомне збереження`, `Завжди зберігати`)** — Choose in *Антивидалення та Сховище*: Phantom mode lets the sender see it as opened while keeping the photo/video/round video permanently saved (`👁 відкрито`) and downloadable to Gallery in your chat; Always Save never expires even after 100 views.
+          - **Notification Source Filters (`ЛС`, `Групи`, `Канали`, `Боти`)** — Control exactly which chat types send push notifications (default: Personal DMs / ЛС ON, Groups/Channels/Bots OFF) in `NotificationsController`, backed by the silent `remoteMessaging` foreground push socket.
+          - **Live Self-Test & Diagnostics Menu** — Tap **«Тест та Діагностика функцій»** in *Neogram Studio* to run a real-time check on Ghost Mode, Push socket, Notification Filters, View-Once mode, Private Vault Group (`5874981276`), Local NFT, and 120Hz/AGSL status.
+          - **All Past Releases Preserved** (`v8`, `v9`, `v10`).
 
           ### Installation
           Download **`Neogram-13.2.2-full-arm64.apk`** from **Assets** below (Android 9+, `arm64-v8a`). Installs side-by-side with official Telegram (`com.neogram.messenger`).

@@ -11,10 +11,14 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.content.ContextCompat
 import org.telegram.messenger.ApplicationLoader
+import org.telegram.messenger.ChatObject
 import org.telegram.messenger.FileLog
+import org.telegram.messenger.MessageObject
+import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.ConnectionsManager
+import org.telegram.tgnet.TLRPC
 import org.telegram.ui.LaunchActivity
 
 /**
@@ -131,6 +135,65 @@ object NeogramKeepAliveHelper {
                 }
             }
         } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Notification Source Filter (ЛС / Групи / Канали / Боти).
+     * Returns true if Android should display a notification for `msgObj`.
+     */
+    @JvmStatic
+    fun shouldNotifyForMessage(account: Int, msgObj: MessageObject?): Boolean {
+        if (msgObj == null) return true
+        return try {
+            val dialogId = msgObj.getDialogId()
+            val mc = MessagesController.getInstance(account)
+            if (dialogId > 0L) {
+                val user = mc.getUser(dialogId)
+                if (user != null && user.bot) {
+                    NeogramConfig.notifyBots
+                } else {
+                    NeogramConfig.notifyDMs
+                }
+            } else if (dialogId < 0L) {
+                val chat = mc.getChat(-dialogId)
+                if (chat != null && ChatObject.isChannel(chat) && !chat.megagroup) {
+                    NeogramConfig.notifyChannels
+                } else {
+                    NeogramConfig.notifyGroups
+                }
+            } else {
+                true
+            }
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
+    /**
+     * 3-Mode View-Once Controller:
+     *  0 = Off (standard Telegram expire)
+     *  1 = Phantom Save (marks opened for sender via server, keeps playable & saveable locally with 👁 badge)
+     *  2 = Always Save (blocks readMessageContents so it NEVER expires even after 100 views)
+     * Returns true if `MessagesController.markMessageContentAsRead` should SKIP sending server read receipt.
+     */
+    @JvmStatic
+    fun shouldSkipViewOnceServerRead(account: Int, msgObj: MessageObject?): Boolean {
+        if (msgObj == null) return false
+        val owner = msgObj.messageOwner ?: return false
+        val isTtlMedia = (owner is TLRPC.TL_message_secret) ||
+            (owner.media != null && owner.media.ttl_seconds != 0 &&
+                (owner.media is TLRPC.TL_messageMediaPhoto || owner.media is TLRPC.TL_messageMediaDocument))
+        if (!isTtlMedia) return false
+
+        return when (NeogramConfig.viewOnceMode) {
+            2 -> true // Always Save -> never send readMessageContents, never expires
+            1 -> {
+                // Phantom Save -> record locally so we show "👁 відкрито" & protect from deletion, but ALLOW server read receipt!
+                NeogramHistoryDB.markViewOnceOpened(account, msgObj.getDialogId(), msgObj.getId())
+                false
+            }
+            else -> false // Off -> standard Telegram
         }
     }
 }

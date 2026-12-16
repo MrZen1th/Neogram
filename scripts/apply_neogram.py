@@ -394,6 +394,9 @@ def main():
         "        if (current != null && com.neogram.messenger.NeogramHistoryDB.isDeleted(current.currentAccount, current.getDialogId(), current.getId())) {\n"
         "            return new SpannableStringBuilder(com.neogram.messenger.NeogramConfig.getDeletedBadgeLabel()).append(\" \").append(neoBaseTime);\n"
         "        }\n"
+        "        if (current != null && com.neogram.messenger.NeogramHistoryDB.isViewOnceOpened(current.currentAccount, current.getDialogId(), current.getId())) {\n"
+        "            return new SpannableStringBuilder(\"👁 відкрито \").append(neoBaseTime);\n"
+        "        }\n"
         "        return neoBaseTime;\n"
         "    }\n"
         "\n"
@@ -1346,7 +1349,39 @@ def main():
         label="StarGiftSheet ⋮ menu local equip & Model/Backdrop/Pattern editor",
     )
 
-    print("=== All Neogram v9 (Instant RemoteMessaging Push + Photo/Video Vault + Clickable Links + Official Telegram NFT Market & 3D Editor + Zero-Shimmer Blur3 + Real Spring 120Hz) patches applied cleanly! ===")
+    # 41. MessagesController.java — 3-Mode View-Once Media (Off / Phantom / Always Save)
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java",
+        "    public void markMessageContentAsRead(MessageObject messageObject) {\n"
+        "        if (messageObject.scheduled) {\n"
+        "            return;\n"
+        "        }",
+        "    public void markMessageContentAsRead(MessageObject messageObject) {\n"
+        "        if (messageObject.scheduled) {\n"
+        "            return;\n"
+        "        }\n"
+        "        if (com.neogram.messenger.NeogramKeepAliveHelper.shouldSkipViewOnceServerRead(currentAccount, messageObject)) {\n"
+        "            return;\n"
+        "        }",
+        required=True,
+        label="MessagesController 3-Mode View-Once readMessageContents controller",
+    )
+
+    # 42. NotificationsController.java — Filter incoming notifications by source (ЛС / Групи / Канали / Боти)
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java",
+        "            for (int a = 0; a < messageObjects.size(); a++) {\n"
+        "                MessageObject messageObject = messageObjects.get(a);",
+        "            for (int a = 0; a < messageObjects.size(); a++) {\n"
+        "                MessageObject messageObject = messageObjects.get(a);\n"
+        "                if (!com.neogram.messenger.NeogramKeepAliveHelper.shouldNotifyForMessage(currentAccount, messageObject)) {\n"
+        "                    continue;\n"
+        "                }",
+        required=True,
+        label="NotificationsController source filter (ЛС / Групи / Канали / Боти)",
+    )
+
+    print("=== All Neogram v10 (4-Mode Ghost + 3-Mode View-Once + Notification Filters + Live Diagnostics) patches applied cleanly! ===")
 
 
 if __name__ == "__main__":

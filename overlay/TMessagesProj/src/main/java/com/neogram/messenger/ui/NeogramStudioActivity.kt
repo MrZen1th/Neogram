@@ -74,6 +74,8 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         ANTI_DELETE,
         VAULT_VIEW,
         INSTANT_PUSH,
+        NOTIFY_SOURCES,
+        DIAGNOSTICS_TEST,
         CONFIRM_CALL,
         AD_BLOCK,
         // 4. Плагіни та Система
@@ -216,8 +218,8 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         val stats = NeogramHistoryDB.getStats()
         val ghostLvl = NeogramConfig.effectiveGhostModeLevel()
         val ghostShort = when (ghostLvl) {
-            1 -> "1. Легкий"
-            2 -> "2. Суворий"
+            1 -> "1. Читання"
+            2 -> "2. +Реакції"
             3 -> "3. Повний"
             else -> "Вимк."
         }
@@ -285,6 +287,27 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 icon = R.drawable.msg_notifications,
                 value = if (batteryExempt) "Активно ✓" else "Увімкнути",
                 subtext = "Прямий фоновий сокет Telegram — повідомлення приходять миттєво без затримок",
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
+                StudioItem.NOTIFY_SOURCES,
+                "Звідки приходять сповіщення",
+                icon = R.drawable.msg_folders,
+                value = NeogramConfig.getNotifyFilterSummary(),
+                subtext = "Налаштуй окремо: Особисті (ЛС), Групи, Канали та Боти",
+                searchable = false
+            )
+        )
+        items.add(
+            uButton(
+                StudioItem.DIAGNOSTICS_TEST,
+                "Тест та Діагностика функцій",
+                icon = R.drawable.msg_info,
+                accent = true,
+                value = "Перевірити",
+                subtext = "Перевіряє Привида, Push-сокет, Одноразові медіа, Сховище, 120Hz і показує, як усе працює",
                 searchable = false
             )
         )
@@ -431,6 +454,8 @@ class NeogramStudioActivity : BasePreferencesActivity() {
             }
             StudioItem.VAULT_VIEW -> presentFragment(NeogramVaultActivity())
             StudioItem.INSTANT_PUSH -> requestIgnoreBatteryOptimizations()
+            StudioItem.NOTIFY_SOURCES -> showNotifySourcesDialog()
+            StudioItem.DIAGNOSTICS_TEST -> presentFragment(NeogramDiagnosticsActivity())
             StudioItem.CONFIRM_CALL -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.confirmBeforeCall = it }
             StudioItem.AD_BLOCK -> {
                 toggleBooleanSettingAndRefresh(item) {
@@ -455,6 +480,40 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                     .show()
             }
         }
+    }
+
+    private fun showNotifySourcesDialog() {
+        val ctx = context ?: return
+        val labels = arrayOf<CharSequence>(
+            "Особисті чати (ЛС)",
+            "Групи",
+            "Канали",
+            "Боти"
+        )
+        val checked = booleanArrayOf(
+            NeogramConfig.notifyDMs,
+            NeogramConfig.notifyGroups,
+            NeogramConfig.notifyChannels,
+            NeogramConfig.notifyBots
+        )
+        AlertDialog.Builder(ctx, resourceProvider)
+            .setTitle("Звідки приходять сповіщення")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton("Зберегти") { _, _ ->
+                NeogramConfig.notifyDMs = checked[0]
+                NeogramConfig.notifyGroups = checked[1]
+                NeogramConfig.notifyChannels = checked[2]
+                NeogramConfig.notifyBots = checked[3]
+                listView.adapter?.update(true)
+                BulletinFactory.of(this).createSimpleBulletin(
+                    R.raw.done,
+                    "Сповіщення: ${NeogramConfig.getNotifyFilterSummary()}"
+                ).show()
+            }
+            .setNegativeButton("Скасувати", null)
+            .show()
     }
 
     private fun isIgnoringBatteryOptimizations(): Boolean {

@@ -194,13 +194,18 @@ class NeogramVaultActivity : BasePreferencesActivity() {
                 searchable = false
             )
         )
+        val voLabel = when (NeogramConfig.viewOnceMode) {
+            0 -> "Не зберігати"
+            1 -> "Фантомне"
+            else -> "Завжди"
+        }
         items.add(
-            uCheck(
+            uButton(
                 VaultItem.SAVE_VIEW_ONCE,
-                "Збереження одноразових фото/відео",
-                NeogramConfig.saveViewOnceMedia,
-                subtext = "Повторний перегляд та збереження медіа з таймером",
+                "Одноразові фото, відео та кружечки",
                 icon = R.drawable.msg_gallery,
+                value = voLabel,
+                subtext = "0. Не зберігати · 1. Фантомне (для інших відкрите, але збережене в чаті) · 2. Завжди зберігати",
                 searchable = false
             )
         )
@@ -282,7 +287,21 @@ class NeogramVaultActivity : BasePreferencesActivity() {
             VaultItem.SAVE_EDIT_HISTORY -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.saveEditHistory = it }
             VaultItem.ALLOW_SCREENSHOTS -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.allowScreenshots = it }
             VaultItem.BYPASS_NO_FORWARDS -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.bypassNoForwards = it }
-            VaultItem.SAVE_VIEW_ONCE -> toggleBooleanSettingAndRefresh(item) { NeogramConfig.saveViewOnceMedia = it }
+            VaultItem.SAVE_VIEW_ONCE -> {
+                showListDialog(
+                    item,
+                    NeogramConfig.VIEW_ONCE_MODE_NAMES,
+                    "Режим одноразових медіа",
+                    NeogramConfig.viewOnceMode
+                ) { idx ->
+                    NeogramConfig.viewOnceMode = idx
+                    listView.adapter?.update(true)
+                    BulletinFactory.of(this).createSimpleBulletin(
+                        R.raw.done,
+                        NeogramConfig.VIEW_ONCE_MODE_NAMES[idx]
+                    ).show()
+                }
+            }
             VaultItem.CLEAR_VAULT -> {
                 AlertDialog.Builder(context, resourceProvider)
                     .setTitle("Очистити локальний лог?")

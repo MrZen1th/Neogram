@@ -317,10 +317,68 @@ object NeogramConfig {
         get() = getPrefs().getBoolean("bypass_no_forwards", true)
         set(v) = getPrefs().edit().putBoolean("bypass_no_forwards", v).apply()
 
+    @JvmField
+    val VIEW_ONCE_MODE_NAMES = arrayOf(
+        "0. Не зберігати (Стандарт Telegram)",
+        "1. Фантомне збереження (Відкрито для всіх, але збережено в чаті)",
+        "2. Завжди зберігати (Ніколи не пише «застаріле»)"
+    )
+
+    /** 0 = Off (standard), 1 = Phantom (marks opened for sender, keeps playable & saveable locally), 2 = Always save (never expires) */
+    @JvmStatic
+    var viewOnceMode: Int
+        get() {
+            val p = getPrefs()
+            if (p.contains("view_once_mode")) return p.getInt("view_once_mode", 2).coerceIn(0, 2)
+            return if (p.getBoolean("save_view_once_media", true)) 2 else 0
+        }
+        set(v) {
+            val c = v.coerceIn(0, 2)
+            getPrefs().edit()
+                .putInt("view_once_mode", c)
+                .putBoolean("save_view_once_media", c != 0)
+                .apply()
+        }
+
     @JvmStatic
     var saveViewOnceMedia: Boolean
-        get() = getPrefs().getBoolean("save_view_once_media", true)
-        set(v) = getPrefs().edit().putBoolean("save_view_once_media", v).apply()
+        get() = viewOnceMode != 0
+        set(v) {
+            viewOnceMode = if (v) 2 else 0
+        }
+
+    // =========================================================================
+    // 3C. NOTIFICATION SOURCE FILTERS (Звідки приходять сповіщення)
+    // =========================================================================
+    @JvmStatic
+    var notifyDMs: Boolean
+        get() = getPrefs().getBoolean("notify_dms", true)
+        set(v) = getPrefs().edit().putBoolean("notify_dms", v).apply()
+
+    @JvmStatic
+    var notifyGroups: Boolean
+        get() = getPrefs().getBoolean("notify_groups", false)
+        set(v) = getPrefs().edit().putBoolean("notify_groups", v).apply()
+
+    @JvmStatic
+    var notifyChannels: Boolean
+        get() = getPrefs().getBoolean("notify_channels", false)
+        set(v) = getPrefs().edit().putBoolean("notify_channels", v).apply()
+
+    @JvmStatic
+    var notifyBots: Boolean
+        get() = getPrefs().getBoolean("notify_bots", false)
+        set(v) = getPrefs().edit().putBoolean("notify_bots", v).apply()
+
+    @JvmStatic
+    fun getNotifyFilterSummary(): String {
+        val parts = ArrayList<String>()
+        if (notifyDMs) parts.add("ЛС")
+        if (notifyGroups) parts.add("Групи")
+        if (notifyChannels) parts.add("Канали")
+        if (notifyBots) parts.add("Боти")
+        return if (parts.isEmpty()) "Усі вимкнено" else parts.joinToString(" · ")
+    }
 
     // =========================================================================
     // 4. 120HZ ANIMATIONS & HAPTICS (OnePlus 12 LTPO 120Hz)
