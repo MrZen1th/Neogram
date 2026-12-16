@@ -171,10 +171,27 @@ object NeogramKeepAliveHelper {
     }
 
     /**
+     * Determines whether `MessageObject.isSecretMedia()` should be bypassed (return false):
+     *  - Mode 0 (Standard): false -> behaves 100% like stock Telegram (expires after viewing).
+     *  - Mode 1 (Phantom): false BEFORE first open (so opening triggers server read -> sender sees "застаріле"!),
+     *    and true AFTER first open (so it stays playable & saveable in your chat forever!).
+     *  - Mode 2 (Always Save): true ALWAYS -> never triggers read/expiry, opens 1000 times.
+     */
+    @JvmStatic
+    fun shouldBypassSecretMedia(account: Int, msgObj: MessageObject?): Boolean {
+        if (msgObj == null) return false
+        return when (NeogramConfig.viewOnceMode) {
+            2 -> true
+            1 -> NeogramHistoryDB.isViewOnceOpened(account, msgObj.getDialogId(), msgObj.getId())
+            else -> false
+        }
+    }
+
+    /**
      * 3-Mode View-Once Controller:
      *  0 = Off (standard Telegram expire)
-     *  1 = Phantom Save (marks opened for sender via server, keeps playable & saveable locally with 👁 badge)
-     *  2 = Always Save (blocks readMessageContents so it NEVER expires even after 100 views)
+     *  1 = Phantom Save (marks opened for sender via server, keeps playable & saveable locally with 👁 відкрито)
+     *  2 = Always Save (blocks readMessageContents so it NEVER expires even after 1000 views)
      * Returns true if `MessagesController.markMessageContentAsRead` should SKIP sending server read receipt.
      */
     @JvmStatic

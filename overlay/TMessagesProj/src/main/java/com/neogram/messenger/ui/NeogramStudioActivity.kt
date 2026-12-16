@@ -72,6 +72,7 @@ class NeogramStudioActivity : BasePreferencesActivity() {
         LOCAL_NFT_PREMIUM,
         GHOST_MODE,
         GHOST_DETAILS,
+        VIEW_ONCE_CONTROL,
         ANTI_DELETE,
         VAULT_VIEW,
         INSTANT_PUSH,
@@ -261,6 +262,21 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 searchable = false
             )
         )
+        val voShort = when (NeogramConfig.viewOnceMode) {
+            0 -> "1. Стандарт"
+            1 -> "2. Фантомний"
+            else -> "3. Невидимий"
+        }
+        items.add(
+            uButton(
+                StudioItem.VIEW_ONCE_CONTROL,
+                "Контроль одноразових сповіщень",
+                icon = R.drawable.msg_gallery,
+                value = voShort,
+                subtext = "1. Стандарт · 2. Фантомний (для інших відкрите, в тебе збережене) · 3. Невидимий (завжди)",
+                searchable = false
+            )
+        )
         items.add(
             uCheck(
                 StudioItem.ANTI_DELETE,
@@ -447,6 +463,21 @@ class NeogramStudioActivity : BasePreferencesActivity() {
                 }
             }
             StudioItem.GHOST_DETAILS -> presentFragment(NeogramGhostActivity())
+            StudioItem.VIEW_ONCE_CONTROL -> {
+                showListDialog(
+                    item,
+                    NeogramConfig.VIEW_ONCE_MODE_NAMES,
+                    "Контроль одноразових сповіщень",
+                    NeogramConfig.viewOnceMode
+                ) { idx ->
+                    NeogramConfig.viewOnceMode = idx
+                    listView.adapter?.update(true)
+                    BulletinFactory.of(this).createSimpleBulletin(
+                        R.raw.done,
+                        NeogramConfig.VIEW_ONCE_MODE_NAMES[idx]
+                    ).show()
+                }
+            }
             StudioItem.ANTI_DELETE -> {
                 toggleBooleanSettingAndRefresh(item) {
                     NeogramConfig.antiDeleteEnabled = it

@@ -319,9 +319,9 @@ object NeogramConfig {
 
     @JvmField
     val VIEW_ONCE_MODE_NAMES = arrayOf(
-        "0. Не зберігати (Стандарт Telegram)",
-        "1. Фантомне збереження (Відкрито для всіх, але збережено в чаті)",
-        "2. Завжди зберігати (Ніколи не пише «застаріле»)"
+        "1. Стандартний (Не зберігати — як у звичайному ТГ)",
+        "2. Фантомний (Для інших відкрите/застаріле, у тебе збережене)",
+        "3. Невидимий (Відкривай хоч 1000 разів — ніколи не застаріє)"
     )
 
     /** 0 = Off (standard), 1 = Phantom (marks opened for sender, keeps playable & saveable locally), 2 = Always save (never expires) */

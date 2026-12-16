@@ -139,17 +139,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="v13.2.2-v10-b${{ github.run_number }}"
-          TITLE="Neogram v10 — Android Flagship Edition (Core 13.2.2)"
+          TAG="v13.2.2-v11-b${{ github.run_number }}"
+          TITLE="Neogram v11 — Android Flagship Edition (Core 13.2.2)"
           cat << 'EOF' > release_notes.md
-          ## Neogram v10 — Core 13.2.2 (Android ARM64)
+          ## Neogram v11 — Core 13.2.2 (Android ARM64)
 
-          ### New & Fixed in v10
-          - **Fixed 4-State Ghost Mode (`0. Вимкнено`, `1. Читання`, `2. Читання + Реакції`, `3. Абсолютний Привид`)** — Mode 0 now resets all persistent overrides and immediately sends `online=true` so stock Telegram status/read/reactions appear in 0ms. Mode 1 hides reads/typing until you react or reply. Mode 2 hides reads & online even when reacting. Mode 3 blocks reads, typing, stories, and online even when sending messages (`TL_account.updateStatus(offline=true)` post-ack).
-          - **3-Mode View-Once Media (`Не зберігати`, `Фантомне збереження`, `Завжди зберігати`)** — Choose in *Антивидалення та Сховище*: Phantom mode lets the sender see it as opened while keeping the photo/video/round video permanently saved (`👁 відкрито`) and downloadable to Gallery in your chat; Always Save never expires even after 100 views.
-          - **Notification Source Filters (`ЛС`, `Групи`, `Канали`, `Боти`)** — Control exactly which chat types send push notifications (default: Personal DMs / ЛС ON, Groups/Channels/Bots OFF) in `NotificationsController`, backed by the silent `remoteMessaging` foreground push socket.
-          - **Live Self-Test & Diagnostics Menu** — Tap **«Тест та Діагностика функцій»** in *Neogram Studio* to run a real-time check on Ghost Mode, Push socket, Notification Filters, View-Once mode, Private Vault Group (`5874981276`), Local NFT, and 120Hz/AGSL status.
-          - **All Past Releases Preserved** (`v8`, `v9`, `v10`).
+          ### New & Fixed in v11
+          - **True Background Mode-3 Ghost Mode (`background=true` + `TL_account.updateStatus(offline=true)`)** — Mode 3 (*Абсолютний Привид*) now sets `background=true` on outgoing `sendMessage`/`sendMedia`/`sendMultiMedia`/`forwardMessages`/`editMessage` packets (mirroring notification quick-reply!) AND fires `offline=true` before + after server ack — so even sending/editing messages never sets your status to online or auto-reads unread messages.
+          - **Контроль одноразових сповіщень (Right next to Ghost Mode in Neogram Studio)** — Full 3-mode control for all View-Once & timed photos/videos/round videos:
+            1. **Стандартний** — normal Telegram expiry for both you and sender.
+            2. **Фантомний** — sender sees it as opened/expired (`TL_messages_readMessageContents` sent!), while on your device it stays saved in chat forever (`👁 відкрито`) and can always be opened & saved to Gallery (`emptyMessagesMedia` skipped!).
+            3. **Невидимий** — open 1,000 times without ever marking opened or expired for anyone.
+          - **All Past Releases Preserved** (`v8`, `v9`, `v10`, `v11`).
 
           ### Installation
           Download **`Neogram-13.2.2-full-arm64.apk`** from **Assets** below (Android 9+, `arm64-v8a`). Installs side-by-side with official Telegram (`com.neogram.messenger`).

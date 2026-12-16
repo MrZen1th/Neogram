@@ -164,13 +164,14 @@ object NeogramGhostController {
                 return null
             }
 
-            // 5. Distinguish Reactions vs Sending Messages!
+            // 5. Distinguish Reactions vs Sending/Editing Messages!
             val isReaction = simple == "TL_messages_sendReaction" || simple == "TL_messages_sendPaidReaction"
             val isMessageSend = simple == "TL_messages_sendMessage" ||
                 simple == "TL_messages_sendMedia" ||
                 simple == "TL_messages_sendMultiMedia" ||
                 simple == "TL_messages_forwardMessages" ||
-                simple == "TL_messages_sendInlineBotResult"
+                simple == "TL_messages_sendInlineBotResult" ||
+                simple == "TL_messages_editMessage"
 
             val dialogId = if (isReaction || isMessageSend) extractPeerDialogId(request) else 0L
 
@@ -183,7 +184,7 @@ object NeogramGhostController {
             } else if (mode == MODE_STRICT) {
                 if (isReaction) {
                     // Mode 2 (Strict): reacting STILL does NOT mark read AND keeps you offline!
-                    AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 80)
+                    AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 60)
                 } else if (isMessageSend) {
                     // Sending a full message in Mode 2 marks read normally
                     if (dialogId != 0L) {
@@ -192,13 +193,31 @@ object NeogramGhostController {
                     }
                 }
             } else if (mode == MODE_TOTAL && (isReaction || isMessageSend)) {
-                // Mode 3 (Total): NEVER read + forced offline immediately and after server ack!
+                // Mode 3 (Total Stealth): NEVER read + set background=true (like replying from notification!) + forced offline!
+                forceBackgroundFlag(request)
+                sendOfflineNow(currentAccount)
                 AndroidUtilities.runOnUIThread({ sendOfflineNow(currentAccount) }, 60)
             }
         } catch (t: Throwable) {
             FileLog.e("NeogramGhostController.filterOutgoingRequest", t)
         }
         return request
+    }
+
+    private fun forceBackgroundFlag(request: TLObject) {
+        try {
+            when (request) {
+                is TLRPC.TL_messages_sendMessage -> request.background = true
+                is TLRPC.TL_messages_sendMedia -> request.background = true
+                is TLRPC.TL_messages_sendMultiMedia -> request.background = true
+                is TLRPC.TL_messages_forwardMessages -> request.background = true
+                else -> {
+                    val f = request.javaClass.getField("background")
+                    f.setBoolean(request, true)
+                }
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     private fun markReadDelayed(currentAccount: Int, dialogId: Long) {
@@ -230,7 +249,8 @@ object NeogramGhostController {
             simple == "TL_messages_sendMedia" ||
             simple == "TL_messages_sendMultiMedia" ||
             simple == "TL_messages_forwardMessages" ||
-            simple == "TL_messages_sendInlineBotResult"
+            simple == "TL_messages_sendInlineBotResult" ||
+            simple == "TL_messages_editMessage"
 
         if (mode == MODE_TOTAL && (isReaction || isMessageSend)) {
             sendOfflineNow(currentAccount)

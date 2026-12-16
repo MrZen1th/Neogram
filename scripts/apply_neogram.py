@@ -298,18 +298,18 @@ def main():
         label="FlagSecureReason allow screenshots",
     )
 
-    # 8. MessageObject.java — Save/re-view view-once / self-destructing media
+    # 8. MessageObject.java — 3-Mode View-Once Control (Standard / Phantom / Never Expire)
     patch_once(
         "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java",
         "    public boolean isSecretMedia() {\n"
         "        if (messageOwner instanceof TLRPC.TL_message_secret) {",
         "    public boolean isSecretMedia() {\n"
-        "        if (com.neogram.messenger.NeogramConfig.getSaveViewOnceMedia()) {\n"
+        "        if (com.neogram.messenger.NeogramKeepAliveHelper.shouldBypassSecretMedia(currentAccount, this)) {\n"
         "            return false;\n"
         "        }\n"
         "        if (messageOwner instanceof TLRPC.TL_message_secret) {",
         required=True,
-        label="MessageObject saveViewOnceMedia hook",
+        label="MessageObject 3-Mode View-Once isSecretMedia hook",
     )
 
     # 9. GlassEngine.java — Force Liquid Glass & Blur ON everywhere when Neogram Liquid Glass is active
@@ -1381,7 +1381,18 @@ def main():
         label="NotificationsController source filter (ЛС / Групи / Канали / Боти)",
     )
 
-    print("=== All Neogram v10 (4-Mode Ghost + 3-Mode View-Once + Notification Filters + Live Diagnostics) patches applied cleanly! ===")
+    # 43. MessagesStorage.java — Never wipe View-Once media in SQLite when Phantom (1) or Never-Expire (2) mode is active!
+    patch_once(
+        "TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java",
+        "            if (date != 0) {\n"
+        "                cursor = database.queryFinalized(String.format(Locale.US, \"SELECT mid, ttl FROM messages_v2 WHERE mid IN (%s) AND uid = %d AND ttl > 0\", midsStr, dialogId));",
+        "            if (date != 0 && com.neogram.messenger.NeogramConfig.getViewOnceMode() == 0) {\n"
+        "                cursor = database.queryFinalized(String.format(Locale.US, \"SELECT mid, ttl FROM messages_v2 WHERE mid IN (%s) AND uid = %d AND ttl > 0\", midsStr, dialogId));",
+        required=True,
+        label="MessagesStorage preserve View-Once media in Phantom & Always-Save modes",
+    )
+
+    print("=== All Neogram v11 (True Background Mode-3 Ghost + Phantom/Never-Expire View-Once Control) patches applied cleanly! ===")
 
 
 if __name__ == "__main__":
